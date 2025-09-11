@@ -1,0 +1,3 @@
+[submodule "moonraker"]
+	path = moonraker
+	url = git@github.com:phrozen3d/moonraker.git
