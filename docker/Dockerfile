@@ -43,3 +43,4 @@ RUN curl -fsSL -o /tmp/curl.tar.xz https://curl.se/download/curl-${CURL_VERSION}
     && rm -rf /tmp/curl*
 
 WORKDIR /src
+RUN git config --system --add safe.directory "*"

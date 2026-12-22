@@ -47,8 +47,9 @@ with the submodule commit and needs a clone with tags (not shallow).
 ### screen-app
 
 - Built with the original flags (`-O0 -g`), our binary contains all 289 functions of the
-  official V1.9.7 `voronFDM`. The only additions are the statically linked `wpa_ctrl`
-  functions.
+  official V1.9.7 `voronFDM`. Additions: the statically linked `wpa_ctrl` functions and
+  `src/fw_provenance.c`. The version string is `1.9.7-oss` so the build can be told apart
+  from the official one; the numeric `FW_VERSION` (25097) is unchanged.
 - The three V1.9.7 builds found (official packages of 2026-03-12 and 03-13, and one
   stored with the source) have the same set of log and command strings, and every one
   of them is in this source.

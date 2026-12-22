@@ -23,7 +23,8 @@ else
 endif
 
 CFLAGS  ?= -O2 -g
-override CFLAGS += -Isrc -Isrc/lib $(BOARD_DEF)
+BUILD_ID ?= $(shell git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
+override CFLAGS += -Isrc -Isrc/lib $(BOARD_DEF) -DBUILD_ID=\"$(BUILD_ID)\"
 override LDFLAGS += -L$(WPA_DIR)/lib
 override LDLIBS += $(EXTRA_LIBS) -lwpa_client -lpng -ljpeg -lgpiod -lpthread -lm
 

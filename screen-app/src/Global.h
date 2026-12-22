@@ -75,7 +75,7 @@
 // lancaigang240418：添加版本信息
 
 #define FW_VERSION 25097 //25086 FW_VERSION SOFTVERSION_DATA都要改版本号
-#define SOFTVERSION_DATA "1.9.7" //
+#define SOFTVERSION_DATA "1.9.7-oss" // open-source build of official 1.9.7
 #define HARDVERSION_DATA "1.9.7" //
 #ifndef MAIN_VERSION
 #define MAIN_VERSION MKS_VERSION  //主板是mks还是自研主板 (override: make BOARD=prz)

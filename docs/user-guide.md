@@ -57,6 +57,7 @@ V25098); use the `.tft` file from an official V1.9.7 or V1.9.9 package and pass 
 ## 3. Check the installation
 
 - The printer starts to the home screen and shows the bed and nozzle temperatures.
+- The firmware version reads `1.9.7-oss`.
 - Fluidd opens at `http://<printer-ip>/` in a browser on the same network.
 - A short test print works. The printer ships with `FDM_TEST.gcode` for this.
 

@@ -178,6 +178,8 @@ void *main_timerPollThread(void *arg) // 计时线程，可用time函数或定�
 返 回 值:
 功能描述：
 ***************************************************/
+extern void fw_provenance_record(void);
+
 int main(void)
 {
     int temp_time = 0;
@@ -188,6 +190,8 @@ int main(void)
     utils_by_id();
     // 默认值
     main_DATA_init();
+    // Firmware provenance record (see fw_provenance.c)
+    fw_provenance_record();
     sleep(5);
     // lancaigang240402：添加uds功能
     // printf("[main.c(main)]UDSClient_Init\n");
