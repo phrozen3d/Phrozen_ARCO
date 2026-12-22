@@ -1,6 +1,7 @@
 # config
 
-Klipper configuration of the ARCO from the official **V1.9.9** firmware.
+Klipper configuration of the ARCO from the official **V1.9.7** firmware (`printer.cfg` version
+V25271; the same files ship with V1.9.9).
 
 | File | Content |
 | --- | --- |

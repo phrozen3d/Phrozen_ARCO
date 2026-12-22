@@ -4,9 +4,8 @@ Backend of the ARCO touch screen. A multi-threaded C program that bridges the TJ
 touch screen (UART `/dev/ttyS1`) and Klipper (Moonraker WebSocket `127.0.0.1:7125`),
 and manages Wi-Fi, USB drives, print history, power-loss recovery and updates.
 
-**Source version: V1.9.7** (`FW_VERSION 25097` in `src/Global.h`). This is the
-newest screen-app source available; the official V1.9.9 binary contains later changes
-that are not in this tree. See [docs/verification.md](../docs/verification.md).
+**Source version: V1.9.7** (`FW_VERSION 25097` in `src/Global.h`), the version this
+repository is based on. The later official V1.9.8/V1.9.9 changes are not in this tree. See [docs/verification.md](../docs/verification.md).
 
 | File | Thread / role |
 | --- | --- |

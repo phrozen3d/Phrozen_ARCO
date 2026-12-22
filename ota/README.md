@@ -5,7 +5,8 @@ packages to `/tmp`, reports progress to `voronFDM` over TCP `127.0.0.1:8809`, an
 registers the printer with the Phrozen cloud. Uses libcurl/OpenSSL (HTTPS) and
 Eclipse Paho MQTT C (`third_party/paho-mqtt`).
 
-**Source version:** this tree predates the `ota_control` shipped with V1.9.9; see
+**Source version: V1.9.7.** It contains every function of the official V1.9.7
+`ota_control`; see
 [docs/verification.md](../docs/verification.md).
 
 ## Device credentials

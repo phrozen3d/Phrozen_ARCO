@@ -43,12 +43,12 @@ flowchart TB
 | --- | --- | --- | --- | --- | --- |
 | voronFDM | Yes | C source (V1.9.7) | Phrozen_ARCO `screen-app/` | `make BOARD=mks` / `BOARD=prz` in the Docker image | `voronFDM-mks`, `voronFDM-prz` |
 | ota_control | Yes | C source with Eclipse Paho MQTT; credentials read on the printer | Phrozen_ARCO `ota/` | `make` in the Docker image, static libcurl/OpenSSL | `ota_control` |
-| Klipper + phrozen_dev plugin | Yes | Python source (V1.9.9) | phrozen3d/klipper `klippy/extras/phrozen_dev/` (submodule `klipper/`) | none; `scripts/package-usb-update.sh` packs it with the two binaries above | `phrozen_dev.zip` |
+| Klipper + phrozen_dev plugin | Yes | Python source (V1.9.7) | phrozen3d/klipper branch `arco-v1.9.7`, `klippy/extras/phrozen_dev/` (submodule `klipper/`) | none; `scripts/package-usb-update.sh` packs it with the two binaries above | `phrozen_dev.zip` |
 | Moonraker, Fluidd | Yes | Python source; prebuilt web app | phrozen3d/moonraker (submodule `moonraker/`), Phrozen_ARCO `fluidd/` | none | — |
 | TJC touch screen UI | Yes | TJC editor project `.HMI` | Phrozen_ARCO `hmi/` | TJC USART HMI editor (Windows), manual | `FW_Arco-HMI_H11I11_*.tft` |
 | Mainboard MCU (STM32F407) | Yes | Klipper MCU source + build settings | phrozen3d/klipper `src/`; settings in Phrozen_ARCO `config/klipper-mcu-skipr.config` | `make -C klipper` with arm-none-eabi-gcc in the Docker image | `klipper-skipr.bin` at `0x0800C000` |
 | Leveling board (STM32F103) | Yes | C source (STM32 HAL) | Phrozen_ARCO `leveling-board/` | `make` with arm-none-eabi-gcc in the Docker image; Keil project kept in `MDK-ARM/` | `arco-leveling.hex` |
-| Printer configuration | Yes | Klipper config (V1.9.9) | Phrozen_ARCO `config/` | none | `printer.cfg` etc. |
+| Printer configuration | Yes | Klipper config (V1.9.7) | Phrozen_ARCO `config/` | none | `printer.cfg` etc. |
 | Phrozen cloud | No | server-side service | — | — | — |
 | MKS THR toolhead board | No | vendor firmware | — | — | — |
 | AMS multi-color unit | No | no source available | — | — | — |

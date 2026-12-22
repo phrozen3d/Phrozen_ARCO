@@ -7,8 +7,10 @@ repository. It uses the same USB update procedure as the official firmware.
 > - The printer must run the stock ARCO system (any official firmware). The USB
 >   update is applied by a service in that system.
 > - Do not unplug the USB drive or switch the printer off during an update.
-> - To go back to the official firmware, install the official **V1.9.9** package the
->   same way.
+> - This firmware is equivalent to the official **V1.9.7**. On a printer that runs
+>   V1.9.8 or V1.9.9, installing it is a downgrade.
+> - To go back to the official firmware, install an official package (V1.9.9 is the
+>   latest) the same way.
 
 ## 1. Get the update files
 
@@ -32,13 +34,13 @@ The folder contains:
 | File | Purpose |
 | --- | --- |
 | `phrozen_dev.zip` | Klipper plugin, screen backend (`voronFDM`), update service (`ota_control`) |
-| `printer.cfg`, `printer_MCU.cfg`, `printer_gcode_macro.cfg` | Reference copies of the V1.9.9 configuration. The update does **not** overwrite your configuration. |
+| `printer.cfg`, `printer_MCU.cfg`, `printer_gcode_macro.cfg` | Reference copies of the V1.9.7 configuration (unchanged in V1.9.9). The update does **not** overwrite your configuration. |
 | `SHA256SUMS` | Checksums of the files above |
 
 The touch-screen firmware (`FW_Arco-HMI_H11I11_V25098_TJC.tft`) is not built
 automatically, because it needs the Windows-only TJC editor. Updating the screen is
-only needed when moving from a firmware older than V1.9.9; use the `.tft` file from
-the official V1.9.9 package and pass it to the packaging script with
+only needed on printers older than V1.9.7 (V1.9.7 and V1.9.9 use the same screen version,
+V25098); use the `.tft` file from an official V1.9.7 or V1.9.9 package and pass it to the packaging script with
 `--hmi <file>`.
 
 ## 2. Install from a USB drive
@@ -59,7 +61,7 @@ the official V1.9.9 package and pass it to the packaging script with
 - A short test print works. The printer ships with `FDM_TEST.gcode` for this.
 
 If the screen stays on the boot logo or shows a connection error, reinstall the
-official V1.9.9 package from a USB drive and report the problem in
+official firmware package from a USB drive and report the problem in
 [Issues](https://github.com/phrozen3d/Phrozen_ARCO/issues) with `klippy.log`
 (Fluidd → Configuration → logs).
 

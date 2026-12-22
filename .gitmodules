@@ -4,3 +4,4 @@
 [submodule "klipper"]
 	path = klipper
 	url = https://github.com/phrozen3d/klipper.git
+	branch = arco-v1.9.7

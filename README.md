@@ -4,10 +4,10 @@ Phrozen ARCO is a CoreXY FDM 3D printer built on [Klipper](https://www.klipper3d
 This repository holds the open-source firmware of the ARCO (single-color), the
 tools to build it reproducibly, and the documentation to install it.
 
-> **Status:** the baseline is the official firmware **V1.9.9** (V2.0.0 was never
-> released and is not supported). The Klipper plugin and configuration match V1.9.9;
-> the screen backend and update service sources are from **V1.9.7**. Nothing has been
-> tested on a printer yet. See [docs/verification.md](docs/verification.md).
+> **Version:** this repository corresponds to the official ARCO firmware **V1.9.7**
+> (2026-03-13), the newest release for which the complete source is available. The
+> latest official release is V1.9.9; V2.0.0 was never released. Nothing built from this
+> repository has been tested on a printer yet. See [docs/verification.md](docs/verification.md).
 
 ## What runs on an ARCO
 

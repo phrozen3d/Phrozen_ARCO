@@ -5,7 +5,8 @@
 > **開始之前**
 > - 機器必須是原廠 ARCO 系統（任何官方韌體版本皆可），USB 更新由系統內的服務執行。
 > - 更新過程中不可拔插隨身碟或關機。
-> - 若要回到官方韌體，用同樣方式安裝官方 **V1.9.9** 更新包即可。
+> - 本韌體等同官方 **V1.9.7**。機器若已是 V1.9.8 或 V1.9.9，安裝後等於降版。
+> - 若要回到官方韌體，用同樣方式安裝官方更新包即可（最新為 V1.9.9）。
 
 ## 1. 取得更新檔
 
@@ -26,10 +27,10 @@
 | 檔案 | 用途 |
 | --- | --- |
 | `phrozen_dev.zip` | Klipper 外掛、螢幕主控程式（`voronFDM`）、更新服務（`ota_control`） |
-| `printer.cfg`、`printer_MCU.cfg`、`printer_gcode_macro.cfg` | V1.9.9 設定檔參考副本。更新**不會**覆蓋機器上的設定 |
+| `printer.cfg`、`printer_MCU.cfg`、`printer_gcode_macro.cfg` | V1.9.7 設定檔參考副本（V1.9.9 未變更）。更新**不會**覆蓋機器上的設定 |
 | `SHA256SUMS` | 上列檔案的校驗碼 |
 
-觸控螢幕韌體（`FW_Arco-HMI_H11I11_V25098_TJC.tft`）需要 Windows 版 TJC 編輯器才能編譯，因此不會自動產生。只有從 V1.9.9 以前的版本升級時才需要更新螢幕：請使用官方 V1.9.9 更新包內的 `.tft`，並以 `--hmi <檔案>` 交給打包腳本。
+觸控螢幕韌體（`FW_Arco-HMI_H11I11_V25098_TJC.tft`）需要 Windows 版 TJC 編輯器才能編譯，因此不會自動產生。只有 V1.9.7 以前的機器才需要更新螢幕（V1.9.7 與 V1.9.9 的螢幕版本同為 V25098）：請使用官方 V1.9.7 或 V1.9.9 更新包內的 `.tft`，並以 `--hmi <檔案>` 交給打包腳本。
 
 ## 2. 用 USB 隨身碟安裝
 
@@ -45,7 +46,7 @@
 - 在同一網路的瀏覽器開啟 `http://<機器 IP>/` 可看到 Fluidd。
 - 試印一個小模型，機器內附 `FDM_TEST.gcode` 可用。
 
-若螢幕停在開機畫面或顯示連線錯誤，請用 USB 重新安裝官方 V1.9.9 更新包，並在 [Issues](https://github.com/phrozen3d/Phrozen_ARCO/issues) 回報，附上 `klippy.log`（Fluidd → Configuration → logs）。
+若螢幕停在開機畫面或顯示連線錯誤，請用 USB 重新安裝官方更新包，並在 [Issues](https://github.com/phrozen3d/Phrozen_ARCO/issues) 回報，附上 `klippy.log`（Fluidd → Configuration → logs）。
 
 ## 4. 線上更新
 
