@@ -26,6 +26,9 @@ scripts/secret-scan.sh          # check the tree for credentials before pushing
 | `arco-leveling.hex` / `.bin` | leveling-board | STM32F103CB at `0x08000000` |
 | `SHA256SUMS` | | |
 
+`klipper-skipr.bin` embeds the Klipper version from `git describe`, so clone with full
+history and tags (as above, not `--depth 1`) to get byte-identical results.
+
 The build image provides: gcc 9.4, libpng, libjpeg62, libgpiod 1.x, libudev,
 OpenSSL, a static libcurl 8.4.0 (HTTPS only), `libwpa_client` built from
 wpa_supplicant 2.9, and `arm-none-eabi-gcc` for the microcontrollers. Downloaded

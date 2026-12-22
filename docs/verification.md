@@ -40,8 +40,9 @@ removes those changes.
 ### Reproducible build
 
 Two clean runs of `scripts/build-all.sh` produced byte-identical files (SHA-256 of all
-six artifacts equal). `klipper-skipr.bin` embeds the klipper git version, so it changes
-when the submodule commit changes.
+six artifacts equal). A fresh `git clone --recurse-submodules` from GitHub produced the
+same files. `klipper-skipr.bin` embeds the klipper `git describe` version, so it changes
+with the submodule commit and needs a clone with tags (not shallow).
 
 ### screen-app
 
