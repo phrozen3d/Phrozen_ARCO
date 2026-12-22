@@ -1,0 +1,39 @@
+# Secret-scanning rules for the ARCO firmware tree (used by CI and
+# scripts/secret-scan.sh). Extends the default gitleaks rule set with the
+# credential formats that have appeared in this firmware before.
+title = "Phrozen ARCO"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "frp-client-credential"
+description = "frp client token / admin password / group key"
+regex = '''(?im)^\s*(token|admin_pwd|group_key|auth\.token)\s*=\s*[^\s<#$]{6,}'''
+path = '''(?i)(\.(ini|toml|conf|cfg|sh|txt)|/frpc[^/]*)$'''
+
+[[rules]]
+id = "http-token-header"
+description = "Hard-coded HTTP token header"
+regex = '''"token:\s*[A-Za-z0-9_\-]{12,}"'''
+
+[[rules]]
+id = "embedded-private-key"
+description = "PEM private key embedded in source"
+regex = '''-----BEGIN ((RSA|EC|DSA|OPENSSH) )?PRIVATE KEY-----'''
+
+[[rules]]
+id = "hardcoded-password"
+description = "Password literal in scripts"
+regex = '''(?i)(set\s+password\s+"[^"]+"|echo\s+["']?[^"'\s|]+["']?\s*\|\s*sudo\s+-S)'''
+
+[allowlist]
+description = "Known non-secrets"
+regexTarget = "line"
+regexes = [
+  '''Sec-WebSocket-Key''',
+]
+# frpc_full.ini is the unmodified upstream frp sample configuration.
+paths = [
+  '''frp-oms/frp/frpc_full\.ini$''',
+]

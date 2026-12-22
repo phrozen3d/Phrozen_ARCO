@@ -1,0 +1,35 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: gitleaks (working tree, project rules)
+        run: |
+          docker run --rm -v "$PWD":/repo zricethezav/gitleaks:v8.30.1 \
+            dir /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
+
+  build:
+    needs: secret-scan
+    # Native arm64 runner: the printer runs aarch64 Linux.
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Build all components
+        run: scripts/build-all.sh
+      - name: Package USB update folder
+        run: scripts/package-usb-update.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arco-firmware-${{ github.sha }}
+          path: |
+            out/*
+            !out/ref-*

@@ -1,6 +1,6 @@
 [submodule "moonraker"]
 	path = moonraker
-	url = git@github.com:phrozen3d/moonraker.git
+	url = https://github.com/phrozen3d/moonraker.git
 [submodule "klipper"]
 	path = klipper
-	url = git@github.com:phrozen3d/klipper.git
+	url = https://github.com/phrozen3d/klipper.git
