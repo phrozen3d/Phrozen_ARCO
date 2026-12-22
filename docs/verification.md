@@ -35,6 +35,31 @@ connection icon, update start-up order, fewer logs, copy-progress screen, AMS it
 `cmds.py` in the plugin. Installing this firmware on a printer that runs V1.9.8 or later
 removes those changes.
 
+## Verify it yourself
+
+Requires Docker (about 10 minutes the first time).
+
+```sh
+git clone --recurse-submodules --branch v1.9.7-oss.1 https://github.com/phrozen3d/Phrozen_ARCO.git
+cd Phrozen_ARCO
+scripts/build-all.sh            # must end with "== done"
+cat out/SHA256SUMS              # compare with the table below
+scripts/package-usb-update.sh   # must print "USB update folder ready"
+scripts/secret-scan.sh          # must print "no leaks found"
+```
+
+Expected `out/SHA256SUMS` for tag `v1.9.7-oss.1` (a different commit changes the
+`voronFDM` and `klipper-skipr.bin` hashes, because both embed the git version):
+
+| File | SHA-256 |
+| --- | --- |
+| `arco-leveling.bin` | `70145107e8dc87c9293b435b9a029cff43400513c730d7d90e6894091753fdeb` |
+| `arco-leveling.hex` | `ac2045fbdf0255970a9ad489f4fd30eb09147e21e10c172d696f25975c005103` |
+| `klipper-skipr.bin` | `4df4aaeef0a64e34c94978bdba50990417038c4c739d12d22128da6287bdccc2` |
+| `ota_control` | `8f3ab1f594b6a5a3800cac4f947ae8530eef8fd141ceec5bf52a403355eec990` |
+| `voronFDM-mks` | `b3251ac9fadfd1002e1d791a266c7ebb2208114c897d2793d88a785a95f8204c` |
+| `voronFDM-prz` | `d6f42cd7adb8b20cb575a6d080cdf7412d2f5274b30499cb4eaac0ec43f66b9a` |
+
 ## What was verified
 
 ### Reproducible build
