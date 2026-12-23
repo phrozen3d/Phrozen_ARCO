@@ -700,6 +700,7 @@ extern void *TcpServer_pthread(void *arg);
 extern void load_plr_data();
 
 extern int copyFile(const char *srcPath, const char *dstPath);
+extern int diag_export_to_usb(const char *usb_path);
 
 extern int Utils_off_led();
 extern int Utils_on_led();

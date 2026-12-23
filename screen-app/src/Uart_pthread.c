@@ -2506,7 +2506,10 @@ void Uart_pthread_cmd(char *cmd)
                 copyFile("/home/prz/printer_data/logs/klippy.log", Lo_send);
 #endif
 
-                sleep(5);
+                /* Full diagnostics bundle for support: <usb>/phrozen_diag_<time>/ */
+                diag_export_to_usb(G_UsbPath);
+
+                sleep(2);
 
                 pthread_mutex_lock(&G_UartMute);
                 Utils_sendstring(G_Uartfd, "page popup1", strlen("page popup1"), 0, TRUE);

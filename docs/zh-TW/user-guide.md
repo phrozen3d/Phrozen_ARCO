@@ -58,3 +58,15 @@
 - **機器設定**位於機器上的 `printer_data/config/`，可在 Fluidd 中編輯。`printer_MCU.cfg` 內有你這台主板的 USB ID，請保留自己的版本；本 repository 中的是佔位字串。
 - **主板 MCU（Klipper）**：只有在 Klipper 回報 MCU 版本不符時才需要更新。建置 `out/klipper-skipr.bin` 後依 [building.md](../building.md#mainboard-mcu) 燒錄。
 - **調平板**：一般不需要更新。燒錄需要 ST-Link 或 J-Link 燒錄器並拆開機器，見 [building.md](../building.md#leveling-board)。
+
+## 6. 售後支援：匯出診斷資料
+
+聯絡 Phrozen 客服或回報 Issue 時，請附上診斷資料：
+
+1. 插入有剩餘空間的 USB 隨身碟。
+2. 在觸控螢幕上點 **Error Log**，等待出現「Error log has been exported to the USB.」。
+3. 隨身碟中會有 `klippy.log`，以及資料夾 `phrozen_diag_<日期>-<時間>/`，內含機器日誌、設定檔（`*.cfg`）與韌體版本資訊。資料夾內的 `manifest.txt` 列出所有檔案。
+
+匯出內容不含 Wi-Fi 設定與裝置憑證，也不會透過網路傳送。公開張貼前請先檢查檔案內容。
+
+客服通常會請你先重新安裝官方韌體，確認問題是否仍在。若換回官方韌體後問題消失，重新安裝本身就是解決方法。

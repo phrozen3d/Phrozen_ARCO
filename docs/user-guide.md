@@ -86,3 +86,21 @@ official firmware to get online updates back.
   flash it as described there.
 - **Leveling board**: normally never needs an update. Flashing requires an ST-Link or
   J-Link programmer and opening the printer; see [building.md](building.md#leveling-board).
+
+## 6. Collect diagnostics for support
+
+When you contact Phrozen support or open an issue, attach a diagnostics export:
+
+1. Insert a USB drive with free space.
+2. On the touch screen, tap **Error Log**. Wait for the message
+   "Error log has been exported to the USB."
+3. The drive now holds `klippy.log` and a folder `phrozen_diag_<date>-<time>/` with
+   the printer's logs, its configuration files (`*.cfg`) and firmware version
+   information. `manifest.txt` in the folder lists every file.
+
+The export contains no Wi-Fi settings and no device credentials, and nothing is sent
+over the network. Check the files before you post them publicly.
+
+Support usually asks you to reinstall the official firmware first and see whether the
+problem remains. A problem that goes away on the official firmware is fixed by the
+reinstall itself.
