@@ -40,7 +40,7 @@ removes those changes.
 Requires Docker (about 10 minutes the first time).
 
 ```sh
-git clone --recurse-submodules --branch v1.9.7-oss.2 https://github.com/phrozen3d/Phrozen_ARCO.git
+git clone --recurse-submodules --branch v1.9.7-oss.3 https://github.com/phrozen3d/Phrozen_ARCO.git
 cd Phrozen_ARCO
 scripts/build-all.sh            # must end with "== done"
 cat out/SHA256SUMS              # compare with the table below
@@ -48,7 +48,7 @@ scripts/package-usb-update.sh   # must print "USB update folder ready"
 scripts/secret-scan.sh          # must print "no leaks found"
 ```
 
-Expected `out/SHA256SUMS` for tag `v1.9.7-oss.2` (a different commit changes the
+Expected `out/SHA256SUMS` for tag `v1.9.7-oss.3` (a different commit changes the
 `voronFDM` and `klipper-skipr.bin` hashes, because both embed the git version):
 
 | File | SHA-256 |
@@ -57,8 +57,8 @@ Expected `out/SHA256SUMS` for tag `v1.9.7-oss.2` (a different commit changes the
 | `arco-leveling.hex` | `ac2045fbdf0255970a9ad489f4fd30eb09147e21e10c172d696f25975c005103` |
 | `klipper-skipr.bin` | `4df4aaeef0a64e34c94978bdba50990417038c4c739d12d22128da6287bdccc2` |
 | `ota_control` | `8f3ab1f594b6a5a3800cac4f947ae8530eef8fd141ceec5bf52a403355eec990` |
-| `voronFDM-mks` | `9346490635e273bfcbfe7ab4d0de4cb8e77bfa81f441283247c76e5324155d82` |
-| `voronFDM-prz` | `8037a9b0c5a358c5b449a6bce32f5cb51d2837f3ad8c912eaed5c1efd5ac07f5` |
+| `voronFDM-mks` | `f7813f8191cb62e0f2262d09eb202e43ce9fc4bfd2a6c0283dece78ad1738c77` |
+| `voronFDM-prz` | `66724cb339f9c8ad482ca5dff9eb5a59e0427e49ae0df5393a856e2cb86bab4c` |
 
 ## What was verified
 
