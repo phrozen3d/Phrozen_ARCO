@@ -165,7 +165,8 @@ official V1.9.7 firmware on the same printer.
 - [ ] Power-loss recovery
 - [ ] Filament cutter and filament runout detection
 - [ ] Fluidd reachable and in sync with the screen
-- [ ] **Error Log** with a USB drive writes `klippy.log` and a complete `phrozen_diag_*` folder (logs, `*.cfg`, firmware records, `manifest.txt`)
+- [ ] **Error Log** with a USB drive writes `klippy.log` and a complete `phrozen_diag_*` folder (logs, `*.cfg`, configuration history, firmware records, `manifest.txt`)
+- [ ] Configuration history: after editing `printer.cfg` and then installing an official package over USB, the edited version is still in the history
 - [ ] Online update disabled cleanly without credentials; works with provisioned credentials
 - [ ] Reinstalling an official package restores the original state
 - [ ] Mainboard MCU flashed with `klipper-skipr.bin` connects at `/dev/serial/by-id/usb-Klipper_stm32f407xx_*`

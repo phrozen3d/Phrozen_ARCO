@@ -8,6 +8,7 @@
  *     manifest.txt   firmware version, board, export time, file list
  *     logs/          klippy.log (and rotated copies), moonraker.log
  *     config/        every *.cfg in printer_data/config
+ *     config/history earlier configuration versions kept on this printer
  *     firmware/      firmware version records kept on this printer
  *
  * Nothing is sent over the network. Wi-Fi settings and device credentials
@@ -154,6 +155,7 @@ int diag_export_to_usb(const char *usb_path)
     time_t now = time(NULL);
     struct tm tm_local, tm_utc;
     size_t len;
+    int n;
 
     memset(&c, 0, sizeof(c));
     localtime_r(&now, &tm_local);
@@ -191,6 +193,11 @@ int diag_export_to_usb(const char *usb_path)
     diag_add_dir(&c, DIAG_CONFIG, "config", NULL, ".cfg");
     diag_add(&c, DIAG_HOME "/hdlDat/firmware_history.log", "firmware", "history_a.log");
     diag_add(&c, DIAG_HOME "/.local/share/phrozen/firmware_history.log", "firmware", "history_b.log");
+    snprintf(path, sizeof(path), "%s/config/history", c.root);
+    n = cfg_archive_copy_to(path);
+    fprintf(c.manifest, "  config/history/: %d files (earlier configuration versions, see index.log)\n", n);
+    if (n > 0)
+        c.copied += n;
 
     fprintf(c.manifest, "\n%d copied, %d failed\n", c.copied, c.failed);
     fclose(c.manifest);

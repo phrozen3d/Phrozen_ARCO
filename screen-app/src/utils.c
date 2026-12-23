@@ -4443,6 +4443,7 @@ int utils_by_id()
 ***************************************************/
 int utils_UsbUpdateCFG(char path[])
 {
+  cfg_archive_snapshot("pre-update");
   char Lo_update[256] = {0};
 
   DIR *fd_dir; /* 目录句柄 */

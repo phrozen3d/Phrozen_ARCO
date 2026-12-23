@@ -20,6 +20,7 @@ repository is based on. The later official V1.9.8/V1.9.9 changes are not in this
 | `prz_reprint.c` | Power-loss recovery |
 | `log_states.c`, `Time_pthread.c` | Logging, state persistence, timers |
 | `utils.c`, `cJSON.c` | Helpers, JSON parser (cJSON, MIT) |
+| `cfg_archive.c` | Configuration history: keeps earlier versions of the `*.cfg` files, saved at start-up, on change and before an update replaces them |
 | `diag_export.c` | **Error Log** button: copies logs, configuration and version records to `<usb>/phrozen_diag_<time>/` for support |
 
 Build: `make BOARD=mks` or `make BOARD=prz` (see [docs/building.md](../docs/building.md)).

@@ -3957,8 +3957,10 @@ void Uart_pthread_cmd(char *cmd)
             {
 
 #if MAIN_VERSION == MKS_VERSION
+                cfg_archive_snapshot("pre-clean");
                 system("rm /home/mks/printer_data/config/printer-20*_*.cfg");
 #else
+                cfg_archive_snapshot("pre-clean");
                 system("rm /home/prz/printer_data/config/printer-20*_*.cfg");
 #endif
 
@@ -4008,8 +4010,10 @@ void Uart_pthread_cmd(char *cmd)
             {
 
 #if MAIN_VERSION == MKS_VERSION
+                cfg_archive_snapshot("pre-clean");
                 system("rm /home/mks/printer_data/config/printer-20*_*.cfg");
 #else
+                cfg_archive_snapshot("pre-clean");
                 system("rm /home/prz/printer_data/config/printer-20*_*.cfg");
 #endif
 
@@ -4084,8 +4088,10 @@ void Uart_pthread_cmd(char *cmd)
             {
 
 #if MAIN_VERSION == MKS_VERSION
+                cfg_archive_snapshot("pre-clean");
                 system("rm /home/mks/printer_data/config/printer-20*_*.cfg");
 #else
+                cfg_archive_snapshot("pre-clean");
                 system("rm /home/prz/printer_data/config/printer-20*_*.cfg");
 #endif
 

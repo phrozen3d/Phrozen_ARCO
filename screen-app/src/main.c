@@ -192,6 +192,7 @@ int main(void)
     main_DATA_init();
     // Firmware provenance record (see fw_provenance.c)
     fw_provenance_record();
+    cfg_archive_start();
     sleep(5);
     // lancaigang240402：添加uds功能
     // printf("[main.c(main)]UDSClient_Init\n");

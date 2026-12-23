@@ -65,7 +65,7 @@
 
 1. 插入有剩餘空間的 USB 隨身碟。
 2. 在觸控螢幕上點 **Error Log**，等待出現「Error log has been exported to the USB.」。
-3. 隨身碟中會有 `klippy.log`，以及資料夾 `phrozen_diag_<日期>-<時間>/`，內含機器日誌、設定檔（`*.cfg`）與韌體版本資訊。資料夾內的 `manifest.txt` 列出所有檔案。
+3. 隨身碟中會有 `klippy.log`，以及資料夾 `phrozen_diag_<日期>-<時間>/`，內含機器日誌、設定檔（`*.cfg`，含機器保留的先前版本）與韌體版本資訊。資料夾內的 `manifest.txt` 列出所有檔案。
 
 匯出內容不含 Wi-Fi 設定與裝置憑證，也不會透過網路傳送。公開張貼前請先檢查檔案內容。
 

@@ -701,6 +701,9 @@ extern void load_plr_data();
 
 extern int copyFile(const char *srcPath, const char *dstPath);
 extern int diag_export_to_usb(const char *usb_path);
+extern void cfg_archive_snapshot(const char *reason);
+extern int cfg_archive_copy_to(const char *dst);
+extern void cfg_archive_start(void);
 
 extern int Utils_off_led();
 extern int Utils_on_led();
