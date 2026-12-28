@@ -40,7 +40,7 @@ Tag `v1.9.7-oss.3` remains available for the earlier V1.9.7-based release.
 Requires Docker (about 10 minutes the first time).
 
 ```sh
-git clone --recurse-submodules --branch v1.9.9-oss https://github.com/phrozen3d/Phrozen_ARCO.git
+git clone --recurse-submodules --branch v1.9.9-oss.1 https://github.com/phrozen3d/Phrozen_ARCO.git
 cd Phrozen_ARCO
 scripts/build-all.sh            # must end with "== done"
 cat out/SHA256SUMS              # compare with the table below
@@ -48,17 +48,17 @@ scripts/package-usb-update.sh   # must print "USB update folder ready"
 scripts/secret-scan.sh          # must print "no leaks found"
 ```
 
-Expected `out/SHA256SUMS` for tag `v1.9.9-oss` (a different commit changes the
+Expected `out/SHA256SUMS` for tag `v1.9.9-oss.1` (a different commit changes the
 `voronFDM` and `klipper-skipr.bin` hashes, because both embed the git version):
 
 | File | SHA-256 |
 | --- | --- |
 | `arco-leveling.bin` | `70145107e8dc87c9293b435b9a029cff43400513c730d7d90e6894091753fdeb` |
 | `arco-leveling.hex` | `ac2045fbdf0255970a9ad489f4fd30eb09147e21e10c172d696f25975c005103` |
-| `klipper-skipr.bin` | `e0043752f37c2cdf3bc2ac564d3922913f13eb8562b686c809b3b62ffa8c360e` |
+| `klipper-skipr.bin` | `1166da83bfd6ee7d055bebb76d903f9aad94dfc90aeeaf867684b6e4ba821fef` |
 | `ota_control` | `4f1039fb4a9840bbc56cf29a5599f139114e17eaeac70b8d052c6068282bbfe2` |
-| `voronFDM-mks` | `32e8735d4834286752eaccb69338f7ffc56701c5cf7abf6e52665f33b78e7008` |
-| `voronFDM-prz` | `632a72e59e6791e3ba48853d688b2e5b472e89747dfa56db491cb88fb39f92c4` |
+| `voronFDM-mks` | `777d023037bbe1ccd0574710196a24b03374f3da1da2bb8e6d995c5698ec037e` |
+| `voronFDM-prz` | `77ab931656c14c571e6b052ddc752bd760aa8d7ace24765bece86d2af07f9758` |
 
 ## What was verified
 
