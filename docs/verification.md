@@ -1,7 +1,7 @@
 # Verification report
 
-This repository corresponds to the official ARCO firmware **V1.9.9** (package dated
-2026-04-09), the latest official release. Only released firmware is published here.
+This repository corresponds to the official ARCO firmware **V1.9.9** as offered for
+download (package dated 2026-04-09), the latest official release. Only released firmware is published here.
 All checks were run with `scripts/build-all.sh` in the Docker image from
 `docker/Dockerfile` (Ubuntu 20.04 arm64).
 
@@ -28,7 +28,7 @@ Nothing built from this repository has **run on a printer yet**. The section
 | --- | --- | --- |
 | Screen app (`voronFDM`) | `FW_VERSION 25099` | `screen-app/` |
 | OTA (`ota_control`) | `16.16.25099` | `ota/` |
-| Klipper plugin | V1.9.9 | klipper branch `phrozen-stable` |
+| Klipper plugin | V1.9.9 | klipper branch `arco-v1.9.9` |
 | Screen firmware | V25098 | `hmi/` (not confirmed) |
 | Configuration | V25271 | `config/` |
 | AMS firmware | V25328 | not yet published |
@@ -108,8 +108,8 @@ sets `SOURCE_DATE_EPOCH` to the commit time so the date does not change between 
 
 ### Klipper plugin and USB update package
 
-- The plugin on klipper branch `phrozen-stable` was compared file by file with the
-  `phrozen_dev` folder of the official V1.9.9 package. Differences: our `voronFDM`,
+- The plugin on klipper branch `arco-v1.9.9` was compared file by file with
+  `phrozen_dev.zip` of the V1.9.9 package offered for download (2026-04-09). Differences: our `voronFDM`,
   `voronFDM-arm-mks`, `voronFDM-arm-prz` and `ota_control`; frp scripts without
   credentials; components that are not open source; developer note files.
 - All `.py` files compile with Python 3.8. The printer runs Python 3.7.
