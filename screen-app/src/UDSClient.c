@@ -27,10 +27,14 @@ int semFlag = 0;
 static struct sockaddr_un srv_addr;
 
 // lancaigang240408：添加标志位，升级过程中不允许其他线程收发串口屏数据
-uint8_t G_UpdateInProcessFlag = 0;
+uint8_t g_updating_process_flag = 0;
+int g_upgrade_last_progress = -1;    //lcg260407: 上次记录的升级进度值;
+int g_upgrade_stalled_count = 0;     //lcg260407: 进度停滞计数;
+volatile int g_upgrade_uds_response_received = 0; //lcg260409: 升级UDS响应标志(通用);
 
 void UDSClient_RxProcess(uint16_t UDSClientFd);
 void UDSClient_Write(uint16_t UDSClientFd, uint8_t *buf, uint16_t len);
+int UDSClient_ReconnectAfterUpgrade(void);
 
 /***************************************************
 函数名称：
@@ -538,7 +542,7 @@ void UDSClient_filedown()
 
       G_version_update.down++;
 
-      G_webreadfd = 0xa;
+      g_printer_status_readfd = 0xa;
 
       // printf("下载第一个----------------\n");
 
@@ -553,7 +557,7 @@ void UDSClient_filedown()
 
       G_version_update.down++;
 
-      G_webreadfd = 0xa;
+      g_printer_status_readfd = 0xa;
 
       // printf("下载第一个----------------\n");
 
@@ -567,7 +571,7 @@ void UDSClient_filedown()
 
       G_version_update.down++;
 
-      G_webreadfd = 0xa;
+      g_printer_status_readfd = 0xa;
 
       // printf("下载第一个----------------\n");
 
@@ -581,7 +585,7 @@ void UDSClient_filedown()
 
       G_version_update.down++;
 
-      G_webreadfd = 0xa;
+      g_printer_status_readfd = 0xa;
 
       // printf("下载第一个----------------\n");
 
@@ -590,11 +594,11 @@ void UDSClient_filedown()
     }
     else
     {
-      pthread_mutex_lock(&G_UartMute);
-      Utils_sendstring(G_Uartfd, "page home", strlen("page home"), 0, TRUE);
-      pthread_mutex_unlock(&G_UartMute);
+      pthread_mutex_lock(&g_uart_screen_lock);
+      utils_uart_send_string(g_uart_screen_fd, "page home", strlen("page home"), 0, TRUE);
+      pthread_mutex_unlock(&g_uart_screen_lock);
 
-      G_webreadfd = 1;
+      g_printer_status_readfd = 1;
     }
   }
 }
@@ -648,7 +652,8 @@ int UDSClient_VersionJson(uint8 *data)
               // printf("imageId:%d - %d\n", G_version_info.V_AMs_hub.imageId, Lo_imageId->valueint);
               // printf("hwVersion:%d - %d\n", G_version_info.V_AMs_hub.hwVersion, Lo_hwVersion->valueint);
               // printf("fwVersion:%d - %d\n", G_version_info.V_AMs_hub.fwVersion, Lo_fwVersion->valueint);
-              if (G_version_info.V_AMs_hub.imageId == Lo_imageId->valueint &&
+              if (G_version_info.V_AMs_hub.fwVersion > 0 &&  //lcg260409: 版本为0时跳过升级判断, 避免UDS通讯不稳定导致误升级;
+                  G_version_info.V_AMs_hub.imageId == Lo_imageId->valueint &&
                   G_version_info.V_AMs_hub.hwVersion == Lo_hwVersion->valueint &&
                   G_version_info.V_AMs_hub.fwVersion < Lo_fwVersion->valueint)
               {
@@ -673,7 +678,8 @@ int UDSClient_VersionJson(uint8 *data)
               // printf("imageId:%d - %d\n", G_version_info.v_AMS_SN1.imageId, Lo_imageId->valueint);
               // printf("hwVersion:%d - %d\n", G_version_info.v_AMS_SN1.hwVersion, Lo_hwVersion->valueint);
               // printf("fwVersion:%d - %d\n", G_version_info.v_AMS_SN1.fwVersion, Lo_fwVersion->valueint);
-              if (G_version_info.v_AMS_SN1.imageId == Lo_imageId->valueint &&
+              if (G_version_info.v_AMS_SN1.fwVersion > 0 &&  //lcg260409: 版本为0时跳过升级判断, 避免UDS通讯不稳定导致误升级;
+                  G_version_info.v_AMS_SN1.imageId == Lo_imageId->valueint &&
                   G_version_info.v_AMS_SN1.hwVersion == Lo_hwVersion->valueint &&
                   G_version_info.v_AMS_SN1.fwVersion < Lo_fwVersion->valueint)
               {
@@ -704,7 +710,8 @@ int UDSClient_VersionJson(uint8 *data)
               // printf("imageId:%d - %d\n", G_version_info.v_klipper_phrozen.imageId, Lo_imageId->valueint);
               // printf("hwVersion:%d - %d\n", G_version_info.v_klipper_phrozen.hwVersion, Lo_hwVersion->valueint);
               // printf("fwVersion:%d - %d\n", G_version_info.v_klipper_phrozen.fwVersion, Lo_fwVersion->valueint);
-              if (G_version_info.v_klipper_phrozen.imageId == Lo_imageId->valueint &&
+              if (G_version_info.v_klipper_phrozen.fwVersion > 0 &&  //lcg260409: 版本为0时跳过升级判断, 避免UDS通讯不稳定导致误升级;
+                  G_version_info.v_klipper_phrozen.imageId == Lo_imageId->valueint &&
                   G_version_info.v_klipper_phrozen.hwVersion == Lo_hwVersion->valueint &&
                   G_version_info.v_klipper_phrozen.fwVersion < Lo_fwVersion->valueint)
               {
@@ -733,7 +740,8 @@ int UDSClient_VersionJson(uint8 *data)
               // printf("imageId:%d - %d\n", G_version_info.v_ui.imageId, Lo_imageId->valueint);
               // printf("hwVersion:%d - %d\n", G_version_info.v_ui.hwVersion, Lo_hwVersion->valueint);
               // printf("fwVersion:%d - %d\n", G_version_info.v_ui.fwVersion, Lo_fwVersion->valueint);
-              if (G_version_info.v_ui.imageId == Lo_imageId->valueint &&
+              if (G_version_info.v_ui.fwVersion > 0 &&  //lcg260409: 版本为0时跳过升级判断, 避免UDS通讯不稳定导致误升级;
+                  G_version_info.v_ui.imageId == Lo_imageId->valueint &&
                   G_version_info.v_ui.hwVersion == Lo_hwVersion->valueint &&
                   G_version_info.v_ui.fwVersion < Lo_fwVersion->valueint)
               {
@@ -776,22 +784,22 @@ int UDSClient_VersionJson(uint8 *data)
     if (G_version_update.count > 0)
     {
       // G_version_info.V_Sum
-      pthread_mutex_lock(&G_UartMute);
-      Utils_sendstring(G_Uartfd, "page popup2", strlen("page popup2"), 0, TRUE);
+      pthread_mutex_lock(&g_uart_screen_lock);
+      utils_uart_send_string(g_uart_screen_fd, "page popup2", strlen("page popup2"), 0, TRUE);
       usleep(10);
-      Utils_sendstring(G_Uartfd, "popup2.pop2_num.val=2", strlen("popup2.pop2_num.val=2"), 0, TRUE);
+      utils_uart_send_string(g_uart_screen_fd, "popup2.pop2_num.val=2", strlen("popup2.pop2_num.val=2"), 0, TRUE);
 
       usleep(10);
       memset(Lo_send, 0, 256);
       sprintf(Lo_send, "popup2.pop_txt.txt=\"Current: %s                    Latest: v%d.%d.%d\"", G_version_info.V_Sum, (Lo_newVersion / 1000), ((Lo_newVersion % 1000) - (Lo_newVersion % 10)) / 10, (Lo_newVersion % 10));
-      Utils_sendstring(G_Uartfd, Lo_send, strlen(Lo_send), 0, TRUE);
+      utils_uart_send_string(g_uart_screen_fd, Lo_send, strlen(Lo_send), 0, TRUE);
 
       usleep(10);
       memset(Lo_send, 0, 256);
       sprintf(Lo_send, "popup2.update_txt.txt=\"1.优化页面！\"");
-      Utils_sendstring(G_Uartfd, Lo_send, strlen(Lo_send), 0, TRUE);
+      utils_uart_send_string(g_uart_screen_fd, Lo_send, strlen(Lo_send), 0, TRUE);
 
-      pthread_mutex_unlock(&G_UartMute);
+      pthread_mutex_unlock(&g_uart_screen_lock);
 
       return 1;
     }
@@ -901,21 +909,27 @@ void UDSClient_VirtualAppParseJson(uint16 datalen, uint8 *data)
         if (Lo_Percent->valueint < 100)
         {
           printf("升级%d---\n", Lo_Percent->valueint);
+          //lcg260407: 升级进度日志(每10%记录一次, 避免频繁写日志);
+          if (Lo_Percent->valueint % 10 == 0) {
+              utils_upgrade_log("Upgrade progress: DriveCode=%d, Percent=%d%%", G_version_update.DriveCode, Lo_Percent->valueint);
+          }
           G_ams_update_value = Lo_Percent->valueint;
           memset(Lo_send, 0, 256);
           sprintf(Lo_send, "update.j0.val=%d", Lo_Percent->valueint);
-          Utils_sendstring(G_Uartfd, Lo_send, strlen(Lo_send), 0, TRUE);
+          utils_uart_send_string(g_uart_screen_fd, Lo_send, strlen(Lo_send), 0, TRUE);
         }
 
         if (Lo_Flag->valueint == 0 && Lo_DriveCode->valueint == G_version_update.DriveCode)
         {
           sleep(1);
+          //lcg260407: 升级组件完成日志;
+          utils_upgrade_log("Upgrade complete: DriveCode=%d, next num=%d", G_version_update.DriveCode, G_version_update.num);
 
           if (G_version_update.num < G_version_update.count)
           {
             if (G_version_update.update[G_version_update.num] == 2)
             {
-              G_UpdateInProcessFlag = 1;
+              g_updating_process_flag = 1;
 
               G_ams_update_state = 1;
               G_ams_update_time = 0;
@@ -923,21 +937,36 @@ void UDSClient_VirtualAppParseJson(uint16 datalen, uint8 *data)
 
               memset(Lo_send, 0, 256);
               sprintf(Lo_send, "update.L_update.txt=\"%d / %d\"", G_version_update.num + 1, G_version_update.count);
-              Utils_sendstring(G_Uartfd, Lo_send, strlen(Lo_send), 0, TRUE);
+              utils_uart_send_string(g_uart_screen_fd, Lo_send, strlen(Lo_send), 0, TRUE);
               usleep(100);
-              Utils_sendstring(G_Uartfd, "update.j0.val=0", strlen("update.j0.val=0"), 0, TRUE);
+              utils_uart_send_string(g_uart_screen_fd, "update.j0.val=0", strlen("update.j0.val=0"), 0, TRUE);
               usleep(100);
-              Utils_sendstring(G_Uartfd, "update.n0.val=0", strlen("update.n0.val=0"), 0, TRUE);
+              utils_uart_send_string(g_uart_screen_fd, "update.n0.val=0", strlen("update.n0.val=0"), 0, TRUE);
 
               uint8_t frameData_payload_dataJSON1[512] = {0};
 
               G_version_update.num++;
 
-              G_webreadfd = 0xa;
+              g_printer_status_readfd = 0xa;
 
               G_version_update.DriveCode = 1;
 
               // printf("升级第2个----------------\n");
+
+              //lcg260408: 升级下一组件前检查UDS连接, 未连接则主动触发重连;
+              if (unixSocketConnectToServerFlag != 1) {
+                  utils_upgrade_log("[UPG] 组件间UDS断连(等待SN1), 主动触发重连...");
+                  UDSClient_ReconnectAfterUpgrade();
+                  if (unixSocketConnectToServerFlag != 1) {
+                      utils_upgrade_log("[UPG] UDS重连失败, 终止后续升级");
+                      g_updating_process_flag = 0;
+                      pthread_mutex_lock(&g_uart_screen_lock);
+                      utils_uart_send_string(g_uart_screen_fd, "page home", strlen("page home"), 0, TRUE);
+                      pthread_mutex_unlock(&g_uart_screen_lock);
+                      return;  //lcg260408: 函数内不在循环中, 用return安全退出;
+                  }
+                  utils_upgrade_log("[UPG] UDS重连成功, 继续升级");
+              }
 
               sprintf(frameData_payload_dataJSON1, "{\"Cluster_ID\":0,\"Command\":504,\"Data\":{\"ImageName\":\"%s\",\"ImagePath\":\"%s\",\"DriveCode\":1}}", G_version_update.v_AMS_SN1, G_ALLUpdatePath);
               UDSClient_VirtualAppSendJson(strlen(frameData_payload_dataJSON1), frameData_payload_dataJSON1);
@@ -947,24 +976,39 @@ void UDSClient_VirtualAppParseJson(uint16 datalen, uint8 *data)
 
               memset(Lo_send, 0, 256);
               sprintf(Lo_send, "update.L_update.txt=\"%d / %d\"", G_version_update.num + 1, G_version_update.count);
-              Utils_sendstring(G_Uartfd, Lo_send, strlen(Lo_send), 0, TRUE);
+              utils_uart_send_string(g_uart_screen_fd, Lo_send, strlen(Lo_send), 0, TRUE);
 
               usleep(100);
-              Utils_sendstring(G_Uartfd, "update.j0.val=0", strlen("update.j0.val=0"), 0, TRUE);
+              utils_uart_send_string(g_uart_screen_fd, "update.j0.val=0", strlen("update.j0.val=0"), 0, TRUE);
               usleep(100);
-              Utils_sendstring(G_Uartfd, "update.n0.val=0", strlen("update.n0.val=0"), 0, TRUE);
+              utils_uart_send_string(g_uart_screen_fd, "update.n0.val=0", strlen("update.n0.val=0"), 0, TRUE);
 
               uint8_t frameData_payload_dataJSON1[512] = {0};
 
               G_version_update.num++;
 
-              G_webreadfd = 0xa;
+              g_printer_status_readfd = 0xa;
 
               G_version_update.DriveCode = 11;
 
               // printf("升级第3个----------------\n");
 
               sleep(2);
+
+              //lcg260408: 升级下一组件前检查UDS连接, 未连接则主动触发重连;
+              if (unixSocketConnectToServerFlag != 1) {
+                  utils_upgrade_log("[UPG] 组件间UDS断连(等待UI), 主动触发重连...");
+                  UDSClient_ReconnectAfterUpgrade();
+                  if (unixSocketConnectToServerFlag != 1) {
+                      utils_upgrade_log("[UPG] UDS重连失败, 终止后续升级");
+                      g_updating_process_flag = 0;
+                      pthread_mutex_lock(&g_uart_screen_lock);
+                      utils_uart_send_string(g_uart_screen_fd, "page home", strlen("page home"), 0, TRUE);
+                      pthread_mutex_unlock(&g_uart_screen_lock);
+                      return;  //lcg260408: 函数内不在循环中, 用return安全退出;
+                  }
+                  utils_upgrade_log("[UPG] UDS重连成功, 继续升级");
+              }
 
               sprintf(frameData_payload_dataJSON1, "{\"Cluster_ID\":0,\"Command\":504,\"Data\":{\"ImageName\":\"%s\",\"ImagePath\":\"%s\",\"DriveCode\":11}}", G_version_update.v_ui, G_ALLUpdatePath);
               UDSClient_VirtualAppSendJson(strlen(frameData_payload_dataJSON1), frameData_payload_dataJSON1);
@@ -974,21 +1018,24 @@ void UDSClient_VirtualAppParseJson(uint16 datalen, uint8 *data)
 
               memset(Lo_send, 0, 256);
               sprintf(Lo_send, "update.L_update.txt=\"%d / %d\"", G_version_update.num + 1, G_version_update.count);
-              Utils_sendstring(G_Uartfd, Lo_send, strlen(Lo_send), 0, TRUE);
+              utils_uart_send_string(g_uart_screen_fd, Lo_send, strlen(Lo_send), 0, TRUE);
 
               usleep(100);
-              Utils_sendstring(G_Uartfd, "update.j0.val=0", strlen("update.j0.val=0"), 0, TRUE);
+              utils_uart_send_string(g_uart_screen_fd, "update.j0.val=0", strlen("update.j0.val=0"), 0, TRUE);
               usleep(100);
-              Utils_sendstring(G_Uartfd, "update.n0.val=0", strlen("update.n0.val=0"), 0, TRUE);
+              utils_uart_send_string(g_uart_screen_fd, "update.n0.val=0", strlen("update.n0.val=0"), 0, TRUE);
 
               // 定义要执行的shell命令
-              char L_path[256] = {0};
-              sprintf(L_path, "cp %s%s  /tmp/", G_ALLUpdatePath, G_version_update.v_klipper_phrozen);
+              // char L_path[256] = {0};
+              char L_path[512] = {0}; // lancaigang260320
+              snprintf(L_path, sizeof(L_path), "cp %s%s  /tmp/", G_ALLUpdatePath, G_version_update.v_klipper_phrozen);
               const char *command = L_path; //"cp /home/mks/printer_data/gcodes/USB/phrozen_dev/phrozen_dev.zip /tmp/";
               // printf("command:%s\n", command);
 
               // 执行shell命令
               int result = system(command);
+              //lcg260407: UDSClient Klipper 文件复制结果日志;
+              utils_upgrade_log("[UDS] Klipper cp result: command='%s', ret=%d", command, result);
               system("sync");
               sleep(1);
               // 检查命令是否成功执行
@@ -1012,18 +1059,33 @@ void UDSClient_VirtualAppParseJson(uint16 datalen, uint8 *data)
 
               G_version_update.num++;
 
-              G_webreadfd = 0xa;
+              g_printer_status_readfd = 0xa;
 
               G_version_update.DriveCode = 16;
 
               sleep(1);
 
-              pthread_mutex_lock(&G_UartMute);
-              Utils_sendstring(G_Uartfd, "update.dev.val=1", strlen("update.dev.val=1"), 0, TRUE);
-              pthread_mutex_unlock(&G_UartMute);
+              pthread_mutex_lock(&g_uart_screen_lock);
+              utils_uart_send_string(g_uart_screen_fd, "update.dev.val=1", strlen("update.dev.val=1"), 0, TRUE);
+              pthread_mutex_unlock(&g_uart_screen_lock);
               sleep(1);
 
               printf("升级第4个123----------------\n");
+
+              //lcg260408: 升级下一组件前检查UDS连接, 未连接则主动触发重连;
+              if (unixSocketConnectToServerFlag != 1) {
+                  utils_upgrade_log("[UPG] 组件间UDS断连(等待Klipper), 主动触发重连...");
+                  UDSClient_ReconnectAfterUpgrade();
+                  if (unixSocketConnectToServerFlag != 1) {
+                      utils_upgrade_log("[UPG] UDS重连失败, 终止后续升级");
+                      g_updating_process_flag = 0;
+                      pthread_mutex_lock(&g_uart_screen_lock);
+                      utils_uart_send_string(g_uart_screen_fd, "page home", strlen("page home"), 0, TRUE);
+                      pthread_mutex_unlock(&g_uart_screen_lock);
+                      return;  //lcg260408: 函数内不在循环中, 用return安全退出;
+                  }
+                  utils_upgrade_log("[UPG] UDS重连成功, 继续升级");
+              }
 
               // sprintf(frameData_payload_dataJSON1, "{\"Cluster_ID\":0,\"Command\":507,\"Data\":{\"ImageName\":\"%s\",\"ImagePath\":\"%s\"}}", G_version_update.v_klipper_phrozen, G_ALLUpdatePath);
 
@@ -1037,40 +1099,46 @@ void UDSClient_VirtualAppParseJson(uint16 datalen, uint8 *data)
           {
             memset(Lo_send, 0, 256);
             strcat(Lo_send, "{\"id\":26508,\"method\":\"machine.services.restart\",\"jsonrpc\":\"2.0\",\"params\":{\"service\":\"klipper\"}}");
-            Websocket_pthread_client_send(Lo_send);
+            websocket_pthread_client_send(Lo_send);
 
             printf("升级完成123----------------\n");
+            //lcg260407: 所有升级完成日志;
+            utils_upgrade_log("=== All upgrades completed (UDS), restarting klipper ===");
 
             sleep(20);
 
-            Utils_sendstring(G_Uartfd, "page popup1", strlen("page popup1"), 0, TRUE);
+            // 升级后klipper重启导致UDS连接断开, 需要重新连接
+            UDSClient_ReconnectAfterUpgrade();
+
+            utils_uart_send_string(g_uart_screen_fd, "page popup1", strlen("page popup1"), 0, TRUE);
             usleep(10);
-            // Utils_sendstring(G_Uartfd, "popup1.p0.pic=344", strlen("popup1.p0.pic=344"), 0, TRUE);
+            // utils_uart_send_string(g_uart_screen_fd, "popup1.p0.pic=344", strlen("popup1.p0.pic=344"), 0, TRUE);
             // usleep(10);
-            Utils_sendstring(G_Uartfd, "popup1.pop_num.val=1", strlen("popup1.pop_num.val=1"), 0, TRUE);
+            utils_uart_send_string(g_uart_screen_fd, "popup1.pop_num.val=1", strlen("popup1.pop_num.val=1"), 0, TRUE);
             usleep(10);
-            // Utils_sendstring(G_Uartfd, "popup1.Txt.txt=\"更新成功!!\"", strlen("popup1.Txt.txt=\"更新成功!!\""), 0, TRUE);
+            // utils_uart_send_string(g_uart_screen_fd, "popup1.Txt.txt=\"更新成功!!\"", strlen("popup1.Txt.txt=\"更新成功!!\""), 0, TRUE);
             // usleep(10);
 
             G_version_update.states = 0;
-            main_Systemsave();
+            main_system_save_user_config();
 
             sleep(1);
 
-            G_webreadfd = 1;
+            g_updating_process_flag = 0;  //lcg260407: 所有升级完成后重置标志, 恢复websocket正常处理;
+            g_printer_status_readfd = 1;
           }
           // else
           // {
 
           //   memset(Lo_send, 0, 256);
           //   strcat(Lo_send, "{\"id\":26508,\"method\":\"machine.services.restart\",\"jsonrpc\":\"2.0\",\"params\":{\"service\":\"klipper\"}}");
-          //   Websocket_pthread_client_send(Lo_send);
+          //   websocket_pthread_client_send(Lo_send);
 
           //   sleep(20);
 
-          //   Utils_sendstring(G_Uartfd, "page home", strlen("page home"), 0, TRUE);
+          //   utils_uart_send_string(g_uart_screen_fd, "page home", strlen("page home"), 0, TRUE);
 
-          //   G_webreadfd = 1;
+          //   g_printer_status_readfd = 1;
           // }
         }
       }
@@ -1102,6 +1170,10 @@ void UDSClient_VirtualAppParseJson(uint16 datalen, uint8 *data)
           cJSON *Lo_DriveCodeList = cJSON_GetObjectItem(Lo_Data, "DriveCodeList");
           if (Lo_DriveCodeList != NULL)
           {
+            //lcg260407: AMS断连去抖(连续N次未检测到AMS才判定断连);
+            static int g_ams_disconnect_count = 0;
+            #define AMS_DISCONNECT_THRESHOLD 20  //lcg260408: 提高AMS断连去抖阈值, 20次×6秒≈120秒, 避免通讯不稳定导致版本误清零;
+            int lo_ams_detected = 0;  // 本次响应是否检测到AMS
             for (Lo_i = 0; Lo_i < cJSON_GetArraySize(Lo_DriveCodeList); Lo_i++)
             {
               // printf("---------------------------------------\n");
@@ -1132,14 +1204,21 @@ void UDSClient_VirtualAppParseJson(uint16 datalen, uint8 *data)
                     G_version_info.v_klipper_phrozen.hwVersion = Lo_DriveHwVersion->valueint;
                     G_version_info.v_klipper_phrozen.imageId = Lo_DriveImageType->valueint;
                     G_version_info.v_klipper_phrozen.DriveId = Lo_DriveId->valueint;
+                    utils_common_log("[VERSION] Klipper fwVersion=%d hwVersion=%d imageId=%d DriveId=%d",
+                        Lo_DriveFwVersion->valueint, Lo_DriveHwVersion->valueint,
+                        Lo_DriveImageType->valueint, Lo_DriveId->valueint); //lcg260408: 记录Klipper版本;
                   }
                   if (Lo_DriveCode->valueint == 7)
                   {
+                    lo_ams_detected = 1;
                     G_version_info.V_AMs_hub.fwVersion = Lo_DriveFwVersion->valueint;
                     G_version_info.V_AMs_hub.DriveCode = Lo_DriveCode->valueint;
                     G_version_info.V_AMs_hub.hwVersion = Lo_DriveHwVersion->valueint;
                     G_version_info.V_AMs_hub.imageId = Lo_DriveImageType->valueint;
                     G_version_info.V_AMs_hub.DriveId = Lo_DriveId->valueint;
+                    utils_common_log("[VERSION] AMS Hub fwVersion=%d hwVersion=%d imageId=%d DriveId=%d",
+                        Lo_DriveFwVersion->valueint, Lo_DriveHwVersion->valueint,
+                        Lo_DriveImageType->valueint, Lo_DriveId->valueint); //lcg260408: 记录AMS Hub版本;
                   }
                   if (Lo_DriveCode->valueint == 11)
                   {
@@ -1148,15 +1227,22 @@ void UDSClient_VirtualAppParseJson(uint16 datalen, uint8 *data)
                     G_version_info.v_ui.hwVersion = Lo_DriveHwVersion->valueint;
                     G_version_info.v_ui.imageId = Lo_DriveImageType->valueint;
                     G_version_info.v_ui.DriveId = Lo_DriveId->valueint;
+                    utils_common_log("[VERSION] HMI fwVersion=%d hwVersion=%d imageId=%d DriveId=%d",
+                        Lo_DriveFwVersion->valueint, Lo_DriveHwVersion->valueint,
+                        Lo_DriveImageType->valueint, Lo_DriveId->valueint); //lcg260408: 记录HMI版本;
                   }
 
                   if (Lo_DriveCode->valueint == 1)
                   {
+                    lo_ams_detected = 1;
                     G_version_info.v_AMS_SN1.fwVersion = Lo_DriveFwVersion->valueint;
                     G_version_info.v_AMS_SN1.DriveCode = Lo_DriveCode->valueint;
                     G_version_info.v_AMS_SN1.hwVersion = Lo_DriveHwVersion->valueint;
                     G_version_info.v_AMS_SN1.imageId = Lo_DriveImageType->valueint;
                     G_version_info.v_AMS_SN1.DriveId = Lo_DriveId->valueint;
+                    utils_common_log("[VERSION] AMS SN1 fwVersion=%d hwVersion=%d imageId=%d DriveId=%d",
+                        Lo_DriveFwVersion->valueint, Lo_DriveHwVersion->valueint,
+                        Lo_DriveImageType->valueint, Lo_DriveId->valueint); //lcg260408: 记录AMS SN1版本;
                     // memset(G_version_info.v_AMS_SN1, 0, 32);
                     // if (Lo_DriveImageType->valueint == 1)
                     // {
@@ -1169,6 +1255,7 @@ void UDSClient_VirtualAppParseJson(uint16 datalen, uint8 *data)
                   }
                   if (Lo_DriveCode->valueint == 2)
                   {
+                    lo_ams_detected = 1;
                     G_version_info.v_AMS_SN2.fwVersion = Lo_DriveFwVersion->valueint;
                     G_version_info.v_AMS_SN2.DriveCode = Lo_DriveCode->valueint;
                     G_version_info.v_AMS_SN2.hwVersion = Lo_DriveHwVersion->valueint;
@@ -1186,6 +1273,7 @@ void UDSClient_VirtualAppParseJson(uint16 datalen, uint8 *data)
                   }
                   if (Lo_DriveCode->valueint == 3)
                   {
+                    lo_ams_detected = 1;
                     G_version_info.v_AMS_SN3.fwVersion = Lo_DriveFwVersion->valueint;
                     G_version_info.v_AMS_SN3.DriveCode = Lo_DriveCode->valueint;
                     G_version_info.v_AMS_SN3.hwVersion = Lo_DriveHwVersion->valueint;
@@ -1204,6 +1292,7 @@ void UDSClient_VirtualAppParseJson(uint16 datalen, uint8 *data)
                   }
                   if (Lo_DriveCode->valueint == 4)
                   {
+                    lo_ams_detected = 1;
                     G_version_info.v_AMS_SN4.fwVersion = Lo_DriveFwVersion->valueint;
                     G_version_info.v_AMS_SN4.DriveCode = Lo_DriveCode->valueint;
                     G_version_info.v_AMS_SN4.hwVersion = Lo_DriveHwVersion->valueint;
@@ -1230,9 +1319,29 @@ void UDSClient_VirtualAppParseJson(uint16 datalen, uint8 *data)
                 }
               }
             }
+            //lcg260407: AMS断连去抖判断;
+            if (lo_ams_detected) {
+              if (g_ams_disconnect_count > 0) {
+                printf("[AMS-DEBOUNCE] AMS detected, reset count from %d to 0\n", g_ams_disconnect_count);
+              }
+              g_ams_disconnect_count = 0;  // AMS在线, 重置计数器
+            } else {
+              g_ams_disconnect_count++;
+              printf("[AMS-DEBOUNCE] AMS not detected, count=%d/%d\n", g_ams_disconnect_count, AMS_DISCONNECT_THRESHOLD);
+              if (g_ams_disconnect_count >= AMS_DISCONNECT_THRESHOLD) {
+                //lcg260408: AMS断连超过120秒, 确认断连, 清零版本;
+                printf("[AMS-DEBOUNCE] Threshold reached, clearing AMS versions\n");
+                G_version_info.v_AMS_SN1.fwVersion = 0;
+                G_version_info.v_AMS_SN2.fwVersion = 0;
+                G_version_info.v_AMS_SN3.fwVersion = 0;
+                G_version_info.v_AMS_SN4.fwVersion = 0;
+                G_version_info.V_AMs_hub.fwVersion = 0;
+              }
+            }
           }
         }
-        main_version();
+        //lcg260407: 周期轮询只更新G_version_info内存, 不刷新串口屏(由0x0B01按需调用main_version);
+        //main_version();
       }
 
       if (Data_ID == 505)
@@ -1316,21 +1425,21 @@ void UDSClient_VirtualAppParseJson(uint16 datalen, uint8 *data)
 
               uint8_t frameData_payload_dataJSON1[512] = {0};
 
-              pthread_mutex_lock(&G_UartMute);
-              Utils_sendstring(G_Uartfd, "page update", strlen("page update"), 0, TRUE);
+              pthread_mutex_lock(&g_uart_screen_lock);
+              utils_uart_send_string(g_uart_screen_fd, "page update", strlen("page update"), 0, TRUE);
               memset(Lo_send, 0, 256);
               sprintf(Lo_send, "update.L_update.txt=\"%d / %d\"", G_version_update.num + 1, G_version_update.count);
-              Utils_sendstring(G_Uartfd, Lo_send, strlen(Lo_send), 0, TRUE);
-              pthread_mutex_unlock(&G_UartMute);
+              utils_uart_send_string(g_uart_screen_fd, Lo_send, strlen(Lo_send), 0, TRUE);
+              pthread_mutex_unlock(&g_uart_screen_lock);
 
               G_version_update.num++;
 
-              G_webreadfd = 0xa;
+              g_printer_status_readfd = 0xa;
 
               G_version_update.DriveCode = 7;
 
               G_version_update.states = 1;
-              // main_Systemsave();
+              // main_system_save_user_config();
 
               // printf("升级第一个----------------\n");
 
@@ -1340,29 +1449,29 @@ void UDSClient_VirtualAppParseJson(uint16 datalen, uint8 *data)
             }
             else if (G_version_update.update[G_version_update.num] == 2)
             {
-              G_UpdateInProcessFlag = 1;
+              g_updating_process_flag = 1;
 
               G_ams_update_state = 1;
               G_ams_update_time = 0;
               G_ams_update_value = 0;
 
-              pthread_mutex_lock(&G_UartMute);
-              Utils_sendstring(G_Uartfd, "page update", strlen("page update"), 0, TRUE);
+              pthread_mutex_lock(&g_uart_screen_lock);
+              utils_uart_send_string(g_uart_screen_fd, "page update", strlen("page update"), 0, TRUE);
               memset(Lo_send, 0, 256);
               sprintf(Lo_send, "update.L_update.txt=\"%d / %d\"", G_version_update.num + 1, G_version_update.count);
-              Utils_sendstring(G_Uartfd, Lo_send, strlen(Lo_send), 0, TRUE);
-              pthread_mutex_unlock(&G_UartMute);
+              utils_uart_send_string(g_uart_screen_fd, Lo_send, strlen(Lo_send), 0, TRUE);
+              pthread_mutex_unlock(&g_uart_screen_lock);
 
               uint8_t frameData_payload_dataJSON1[512] = {0};
 
               G_version_update.num++;
 
-              G_webreadfd = 0xa;
+              g_printer_status_readfd = 0xa;
 
               G_version_update.DriveCode = 1;
 
               G_version_update.states = 1;
-              // main_Systemsave();
+              // main_system_save_user_config();
 
               // printf("升级第2个----------------\n");
 
@@ -1372,23 +1481,23 @@ void UDSClient_VirtualAppParseJson(uint16 datalen, uint8 *data)
             else if (G_version_update.update[G_version_update.num] == 3)
             {
 
-              pthread_mutex_lock(&G_UartMute);
-              Utils_sendstring(G_Uartfd, "page update", strlen("page update"), 0, TRUE);
+              pthread_mutex_lock(&g_uart_screen_lock);
+              utils_uart_send_string(g_uart_screen_fd, "page update", strlen("page update"), 0, TRUE);
               memset(Lo_send, 0, 256);
               sprintf(Lo_send, "update.L_update.txt=\"%d / %d\"", G_version_update.num + 1, G_version_update.count);
-              Utils_sendstring(G_Uartfd, Lo_send, strlen(Lo_send), 0, TRUE);
-              pthread_mutex_unlock(&G_UartMute);
+              utils_uart_send_string(g_uart_screen_fd, Lo_send, strlen(Lo_send), 0, TRUE);
+              pthread_mutex_unlock(&g_uart_screen_lock);
 
               uint8_t frameData_payload_dataJSON1[512] = {0};
 
               G_version_update.num++;
 
-              G_webreadfd = 0xa;
+              g_printer_status_readfd = 0xa;
 
               G_version_update.DriveCode = 11;
 
               G_version_update.states = 1;
-              // main_Systemsave();
+              // main_system_save_user_config();
 
               // printf("升级第3个----------------\n");
               sleep(2);
@@ -1399,16 +1508,17 @@ void UDSClient_VirtualAppParseJson(uint16 datalen, uint8 *data)
             else if (G_version_update.update[G_version_update.num] == 4)
             {
 
-              pthread_mutex_lock(&G_UartMute);
-              Utils_sendstring(G_Uartfd, "page update", strlen("page update"), 0, TRUE);
+              pthread_mutex_lock(&g_uart_screen_lock);
+              utils_uart_send_string(g_uart_screen_fd, "page update", strlen("page update"), 0, TRUE);
               memset(Lo_send, 0, 256);
               sprintf(Lo_send, "update.L_update.txt=\"%d / %d\"", G_version_update.num + 1, G_version_update.count);
-              Utils_sendstring(G_Uartfd, Lo_send, strlen(Lo_send), 0, TRUE);
-              pthread_mutex_unlock(&G_UartMute);
+              utils_uart_send_string(g_uart_screen_fd, Lo_send, strlen(Lo_send), 0, TRUE);
+              pthread_mutex_unlock(&g_uart_screen_lock);
 
               // 定义要执行的shell命令
-              char L_path[256] = {0};
-              sprintf(L_path, "cp %s%s  /tmp/", G_ALLUpdatePath, G_version_update.v_klipper_phrozen);
+              // char L_path[256] = {0};
+              char L_path[512] = {0}; // lancaigang260320
+              snprintf(L_path, sizeof(L_path), "cp %s%s  /tmp/", G_ALLUpdatePath, G_version_update.v_klipper_phrozen);
               const char *command = L_path; //"cp /home/mks/printer_data/gcodes/USB/phrozen_dev/phrozen_dev.zip /tmp/";
               // printf("command:%s\n", command);
 
@@ -1437,16 +1547,16 @@ void UDSClient_VirtualAppParseJson(uint16 datalen, uint8 *data)
 
               G_version_update.num++;
 
-              G_webreadfd = 0xa;
+              g_printer_status_readfd = 0xa;
 
               G_version_update.DriveCode = 16;
 
               G_version_update.states = 1;
-              // main_Systemsave();
+              // main_system_save_user_config();
 
-              pthread_mutex_lock(&G_UartMute);
-              Utils_sendstring(G_Uartfd, "update.dev.val=1", strlen("update.dev.val=1"), 0, TRUE);
-              pthread_mutex_unlock(&G_UartMute);
+              pthread_mutex_lock(&g_uart_screen_lock);
+              utils_uart_send_string(g_uart_screen_fd, "update.dev.val=1", strlen("update.dev.val=1"), 0, TRUE);
+              pthread_mutex_unlock(&g_uart_screen_lock);
               sleep(1);
 
               printf("升级第4个31----------------\n");
@@ -1459,11 +1569,12 @@ void UDSClient_VirtualAppParseJson(uint16 datalen, uint8 *data)
             }
             else
             {
-              pthread_mutex_lock(&G_UartMute);
-              Utils_sendstring(G_Uartfd, "page home", strlen("page home"), 0, TRUE);
-              pthread_mutex_unlock(&G_UartMute);
+              pthread_mutex_lock(&g_uart_screen_lock);
+              utils_uart_send_string(g_uart_screen_fd, "page home", strlen("page home"), 0, TRUE);
+              pthread_mutex_unlock(&g_uart_screen_lock);
 
-              G_webreadfd = 1;
+              g_updating_process_flag = 0;  //lcg260407: 升级完成后重置标志, 恢复websocket正常处理;
+              g_printer_status_readfd = 1;
             }
           }
         }
@@ -1507,6 +1618,53 @@ int UDSClient_Reconnect(void) // UnixSocket重连
   //   }
   // }
   // return (-1);
+}
+
+/***************************************************
+ *  函数名称：UDSClient_ReconnectAfterUpgrade
+ *  输入参数：无
+ *  返 回 值: 0=成功, -1=超时失败
+ *  功能描述：升级后重建UDS连接, 等待klipper UDS服务就绪后重新连接
+ ***************************************************/
+int UDSClient_ReconnectAfterUpgrade(void)
+{
+    printf("[UDSClient] 升级后开始重建 UDS连接...\n");
+    //lcg260408: 升级后触发UDS重连, 记录到uds.log;
+    utils_uds_log("升级后UDS重连开始");
+    
+    // 标记连接断开, 阻止其他线程通过旧连接发送数据
+    unixSocketConnectToServerFlag = 0;
+    
+    // 关闭旧的UDS连接
+    if (G_UDSClientFd10 > 0) { close(G_UDSClientFd10); G_UDSClientFd10 = -1; }
+    if (G_UDSClientFd11 > 0) { close(G_UDSClientFd11); G_UDSClientFd11 = -1; }
+    if (G_UDSClientFd12 > 0) { close(G_UDSClientFd12); G_UDSClientFd12 = -1; }
+    
+    // 重新初始化UDS Socket
+    UDSClient_InitUDSSocket10();
+    UDSClient_InitUDSSocket11();
+    UDSClient_InitUDSSocket12();
+    
+    // 触发连接轮询线程重新尝试连接
+    unixSocketClientConnectCount = DEF_UNIXSOCKETCONNECTCNT;
+    
+    // 等待连接成功, 最长等待60秒
+    int wait_count = 0;
+    while (unixSocketConnectToServerFlag == 0 && wait_count < 60) {
+        sleep(1);
+        wait_count++;
+    }
+    
+    if (unixSocketConnectToServerFlag == 1) {
+        printf("[UDSClient] UDS重连成功, 耗时%d秒\n", wait_count);
+        //lcg260408: 重连结果记录到uds.log;
+        utils_uds_log("UDS重连%s (等待%d秒)", unixSocketConnectToServerFlag == 1 ? "成功" : "超时失败", wait_count);
+        return 0;
+    } else {
+        printf("[UDSClient] UDS重连超时(60秒), 连接失败\n");
+        utils_uds_log("UDS重连%s (等待%d秒)", unixSocketConnectToServerFlag == 1 ? "成功" : "超时失败", wait_count);
+        return -1;
+    }
 }
 
 /***************************************************
@@ -1646,26 +1804,50 @@ void UDSClient_RxProcess(uint16_t UDSClientFd)
               /// tmp/FDM.tft
 
               // lancaigang240408：添加标志位，升级过程中不允许其他线程收发串口屏数据
-              G_UpdateInProcessFlag = 1;
+              //lcg260409: 诊断日志-收到DataID=0x06升级响应;
+              utils_upgrade_log("UDS received DataID=0x06 upgrade response: ImageName=%s, ImagePath=%s", G_version_update.v_ui, G_ALLUpdatePath);
+              //lcg260409: 设置升级UDS响应标志, 通知TcpServer线程已收到响应;
+              g_upgrade_uds_response_received = 1;
+              g_updating_process_flag = 1;
               sleep(2);
-              char Lo_path[200] = {0};
-              sprintf(Lo_path, "%s/%s", G_ALLUpdatePath, G_version_update.v_ui);
+              // char Lo_path[200] = {0};
+              char Lo_path[512] = {0}; // lancaigang260320
+              snprintf(Lo_path, sizeof(Lo_path), "%s/%s", G_ALLUpdatePath, G_version_update.v_ui);
               /////  //printf("Lo_path=%s\n", Lo_path);
+              //lcg260407: HMI 固件升级开始日志;
+              utils_upgrade_log("HMI firmware update start: path=%s", Lo_path);
+
+              //lcg260409: 诊断日志-检查HMI升级条件;
+              utils_upgrade_log("HMI upgrade check: Lo_path=%s", Lo_path);
+              utils_upgrade_log("HMI upgrade check: H11I11=%d, .tft=%d, checkFile=%d",
+                  strstr(Lo_path, "H11I11") != NULL ? 1 : 0,
+                  strstr(Lo_path, ".tft") != NULL ? 1 : 0,
+                  checkFile(Lo_path));
 
               if (strstr(Lo_path, "H11I11") != NULL && strstr(Lo_path, ".tft") != NULL && checkFile(Lo_path) == 1)
               {
-                pthread_mutex_lock(&G_UartMute);
-                main_ScreenUpdate(Lo_path);
-                pthread_mutex_unlock(&G_UartMute);
+                //lcg260409: 诊断日志-主路径条件满足;
+                utils_upgrade_log("HMI upgrade: calling main_screen_fw_update(%s)", Lo_path);
+                pthread_mutex_lock(&g_uart_screen_lock);
+                main_screen_fw_update(Lo_path);
+                pthread_mutex_unlock(&g_uart_screen_lock);
               }
               else if (checkFile("/tmp/FDM.tft") == 1)
               {
-                pthread_mutex_lock(&G_UartMute);
-                main_ScreenUpdate("/tmp/FDM.tft");
-                pthread_mutex_unlock(&G_UartMute);
+                //lcg260409: 诊断日志-备用路径/tmp/FDM.tft;
+                utils_upgrade_log("HMI upgrade: fallback calling main_screen_fw_update(/tmp/FDM.tft)");
+                pthread_mutex_lock(&g_uart_screen_lock);
+                main_screen_fw_update("/tmp/FDM.tft");
+                pthread_mutex_unlock(&g_uart_screen_lock);
               }
-
-              G_UpdateInProcessFlag = 0;
+              else
+              {
+                //lcg260409: 诊断日志-HMI升级条件不满足;
+                utils_upgrade_log("[ERROR] HMI upgrade skipped: conditions not met for path=%s, fallback /tmp/FDM.tft also not found", Lo_path);
+              }
+              //lcg260407: HMI 固件升级完成日志;
+              utils_upgrade_log("HMI firmware update done, g_updating_process_flag=%d", 0);
+              g_updating_process_flag = 0;
             }
 
             break;
@@ -1929,6 +2111,33 @@ void *UDSClient_unixSocketClientPollThread(void *arg)
           semFlag = 0;
         }
       }
+
+      // 检测连接断开事件(POLLHUP/POLLERR)
+      if ((pollfds[0].revents & (POLLHUP | POLLERR)) ||
+          (pollfds[1].revents & (POLLHUP | POLLERR)) ||
+          (pollfds[2].revents & (POLLHUP | POLLERR)))
+      {
+        printf("[UDSClient] poll检测到UDS连接断开(POLLHUP/POLLERR), 触发自动重连\n");
+        // 标记连接断开
+        unixSocketConnectToServerFlag = 0;
+        // 关闭旧fd
+        if (G_UDSClientFd10 > 0) { close(G_UDSClientFd10); G_UDSClientFd10 = -1; }
+        if (G_UDSClientFd11 > 0) { close(G_UDSClientFd11); G_UDSClientFd11 = -1; }
+        if (G_UDSClientFd12 > 0) { close(G_UDSClientFd12); G_UDSClientFd12 = -1; }
+        // 重新初始化socket
+        UDSClient_InitUDSSocket10();
+        UDSClient_InitUDSSocket11();
+        UDSClient_InitUDSSocket12();
+        // 触发连接轮询线程重新连接
+        unixSocketClientConnectCount = DEF_UNIXSOCKETCONNECTCNT;
+        // 更新本线程的pollfds
+        pollfds[0].fd = G_UDSClientFd10;
+        pollfds[0].events = POLLIN;
+        pollfds[1].fd = G_UDSClientFd11;
+        pollfds[1].events = POLLIN;
+        pollfds[2].fd = G_UDSClientFd12;
+        pollfds[2].events = POLLIN;
+      }
     }
     usleep(5 * 1000);
   } /* while1 */
@@ -1943,7 +2152,7 @@ void UDSClient_skip_amsupdate()
   {
     if (G_version_update.update[G_version_update.num] == 2)
     {
-      G_UpdateInProcessFlag = 1;
+      g_updating_process_flag = 1;
 
       G_ams_update_state = 1;
       G_ams_update_time = 0;
@@ -1951,18 +2160,18 @@ void UDSClient_skip_amsupdate()
 
       memset(Lo_send, 0, 256);
       sprintf(Lo_send, "update.L_update.txt=\"%d / %d\"", G_version_update.num + 1, G_version_update.count);
-      Utils_sendstring(G_Uartfd, Lo_send, strlen(Lo_send), 0, TRUE);
+      utils_uart_send_string(g_uart_screen_fd, Lo_send, strlen(Lo_send), 0, TRUE);
 
       usleep(100);
-      Utils_sendstring(G_Uartfd, "update.j0.val=0", strlen("update.j0.val=0"), 0, TRUE);
+      utils_uart_send_string(g_uart_screen_fd, "update.j0.val=0", strlen("update.j0.val=0"), 0, TRUE);
       usleep(100);
-      Utils_sendstring(G_Uartfd, "update.n0.val=0", strlen("update.n0.val=0"), 0, TRUE);
+      utils_uart_send_string(g_uart_screen_fd, "update.n0.val=0", strlen("update.n0.val=0"), 0, TRUE);
 
       uint8_t frameData_payload_dataJSON1[512] = {0};
 
       G_version_update.num++;
 
-      G_webreadfd = 0xa;
+      g_printer_status_readfd = 0xa;
 
       G_version_update.DriveCode = 1;
 
@@ -1976,18 +2185,18 @@ void UDSClient_skip_amsupdate()
 
       memset(Lo_send, 0, 256);
       sprintf(Lo_send, "update.L_update.txt=\"%d / %d\"", G_version_update.num + 1, G_version_update.count);
-      Utils_sendstring(G_Uartfd, Lo_send, strlen(Lo_send), 0, TRUE);
+      utils_uart_send_string(g_uart_screen_fd, Lo_send, strlen(Lo_send), 0, TRUE);
 
       usleep(100);
-      Utils_sendstring(G_Uartfd, "update.j0.val=0", strlen("update.j0.val=0"), 0, TRUE);
+      utils_uart_send_string(g_uart_screen_fd, "update.j0.val=0", strlen("update.j0.val=0"), 0, TRUE);
       usleep(100);
-      Utils_sendstring(G_Uartfd, "update.n0.val=0", strlen("update.n0.val=0"), 0, TRUE);
+      utils_uart_send_string(g_uart_screen_fd, "update.n0.val=0", strlen("update.n0.val=0"), 0, TRUE);
 
       uint8_t frameData_payload_dataJSON1[512] = {0};
 
       G_version_update.num++;
 
-      G_webreadfd = 0xa;
+      g_printer_status_readfd = 0xa;
 
       G_version_update.DriveCode = 11;
 
@@ -2003,16 +2212,17 @@ void UDSClient_skip_amsupdate()
 
       memset(Lo_send, 0, 256);
       sprintf(Lo_send, "update.L_update.txt=\"%d / %d\"", G_version_update.num + 1, G_version_update.count);
-      Utils_sendstring(G_Uartfd, Lo_send, strlen(Lo_send), 0, TRUE);
+      utils_uart_send_string(g_uart_screen_fd, Lo_send, strlen(Lo_send), 0, TRUE);
 
       usleep(100);
-      Utils_sendstring(G_Uartfd, "update.j0.val=0", strlen("update.j0.val=0"), 0, TRUE);
+      utils_uart_send_string(g_uart_screen_fd, "update.j0.val=0", strlen("update.j0.val=0"), 0, TRUE);
       usleep(100);
-      Utils_sendstring(G_Uartfd, "update.n0.val=0", strlen("update.n0.val=0"), 0, TRUE);
+      utils_uart_send_string(g_uart_screen_fd, "update.n0.val=0", strlen("update.n0.val=0"), 0, TRUE);
 
       // 定义要执行的shell命令
-      char L_path[256] = {0};
-      sprintf(L_path, "cp %s%s  /tmp/", G_ALLUpdatePath, G_version_update.v_klipper_phrozen);
+      // char L_path[256] = {0};
+      char L_path[512] = {0}; // lancaigang260320
+      snprintf(L_path, sizeof(L_path), "cp %s%s  /tmp/", G_ALLUpdatePath, G_version_update.v_klipper_phrozen);
       const char *command = L_path; //"cp /home/mks/printer_data/gcodes/USB/phrozen_dev/phrozen_dev.zip /tmp/";
       // printf("command:%s\n", command);
 
@@ -2040,14 +2250,14 @@ void UDSClient_skip_amsupdate()
 
       G_version_update.num++;
 
-      G_webreadfd = 0xa;
+      g_printer_status_readfd = 0xa;
 
       G_version_update.DriveCode = 16;
 
       printf("升级第4个1111----------------\n");
-      pthread_mutex_lock(&G_UartMute);
-      Utils_sendstring(G_Uartfd, "update.dev.val=1", strlen("update.dev.val=1"), 0, TRUE);
-      pthread_mutex_unlock(&G_UartMute);
+      pthread_mutex_lock(&g_uart_screen_lock);
+      utils_uart_send_string(g_uart_screen_fd, "update.dev.val=1", strlen("update.dev.val=1"), 0, TRUE);
+      pthread_mutex_unlock(&g_uart_screen_lock);
       sleep(1);
       // sprintf(frameData_payload_dataJSON1, "{\"Cluster_ID\":0,\"Command\":507,\"Data\":{\"ImageName\":\"%s\",\"ImagePath\":\"%s\"}}", G_version_update.v_klipper_phrozen, G_ALLUpdatePath);
 
@@ -2061,27 +2271,31 @@ void UDSClient_skip_amsupdate()
   {
     memset(Lo_send, 0, 256);
     strcat(Lo_send, "{\"id\":26508,\"method\":\"machine.services.restart\",\"jsonrpc\":\"2.0\",\"params\":{\"service\":\"klipper\"}}");
-    Websocket_pthread_client_send(Lo_send);
+    websocket_pthread_client_send(Lo_send);
 
     printf("升级完成123----------------\n");
 
     sleep(20);
 
-    Utils_sendstring(G_Uartfd, "page popup1", strlen("page popup1"), 0, TRUE);
+    // 升级后klipper重启导致UDS连接断开, 需要重新连接
+    UDSClient_ReconnectAfterUpgrade();
+
+    utils_uart_send_string(g_uart_screen_fd, "page popup1", strlen("page popup1"), 0, TRUE);
     usleep(10);
-    // Utils_sendstring(G_Uartfd, "popup1.p0.pic=344", strlen("popup1.p0.pic=344"), 0, TRUE);
+    // utils_uart_send_string(g_uart_screen_fd, "popup1.p0.pic=344", strlen("popup1.p0.pic=344"), 0, TRUE);
     // usleep(10);
-    Utils_sendstring(G_Uartfd, "popup1.pop_num.val=1", strlen("popup1.pop_num.val=1"), 0, TRUE);
+    utils_uart_send_string(g_uart_screen_fd, "popup1.pop_num.val=1", strlen("popup1.pop_num.val=1"), 0, TRUE);
     usleep(10);
-    // Utils_sendstring(G_Uartfd, "popup1.Txt.txt=\"更新成功!!\"", strlen("popup1.Txt.txt=\"更新成功!!\""), 0, TRUE);
+    // utils_uart_send_string(g_uart_screen_fd, "popup1.Txt.txt=\"更新成功!!\"", strlen("popup1.Txt.txt=\"更新成功!!\""), 0, TRUE);
     // usleep(10);
 
     G_version_update.states = 0;
-    main_Systemsave();
+    main_system_save_user_config();
 
     sleep(1);
 
-    G_webreadfd = 1;
+    g_updating_process_flag = 0;  //lcg260407: skip_amsupdate升级完成后重置标志, 恢复websocket正常处理;
+    g_printer_status_readfd = 1;
   }
 }
 
@@ -2100,6 +2314,19 @@ void *UDSClient_unixSocketConnectPollThread(void *arg)
     if (unixSocketClientConnectCount > 0)
     {
       unixSocketClientConnectCount--;
+      //lcg260408: 连接尝试中, 每10次记录一次避免日志刷屏;
+      if (unixSocketClientConnectCount % 10 == 0) {
+          utils_uds_log("UDS连接尝试中, 剩余重试=%d, flag10=%d, flag11=%d, flag12=%d",
+                        unixSocketClientConnectCount, G_UDSClientConnectFlag10, G_UDSClientConnectFlag11, G_UDSClientConnectFlag12);
+      }
+
+      //lcg260408: 每次重试前关闭旧fd并重建socket, 避免connect()在错误状态fd上反复失败;
+      if (G_UDSClientFd10 > 0) { close(G_UDSClientFd10); G_UDSClientFd10 = -1; }
+      if (G_UDSClientFd11 > 0) { close(G_UDSClientFd11); G_UDSClientFd11 = -1; }
+      if (G_UDSClientFd12 > 0) { close(G_UDSClientFd12); G_UDSClientFd12 = -1; }
+      UDSClient_InitUDSSocket10();
+      UDSClient_InitUDSSocket11();
+      UDSClient_InitUDSSocket12();
 
       UDSClient_Connect10("/tmp/UNIX.domain");
       sleep(1);
@@ -2116,6 +2343,8 @@ void *UDSClient_unixSocketConnectPollThread(void *arg)
         // printf("[UDSClient.c(UDSClient_unixSocketConnectPollThread)]unixSocketClientConnectCount = 0\n");
         unixSocketConnectToServerFlag = 1;
         // printf("[UDSClient.c(UDSClient_unixSocketConnectPollThread)]unixSocketConnectToServerFlag = 1\n");
+        //lcg260408: 连接成功记录到uds.log;
+        utils_uds_log("UDS连接成功, fd10=%d, fd11=%d, fd12=%d", G_UDSClientFd10, G_UDSClientFd11, G_UDSClientFd12);
         g_unixSocketReconnectFlag = 1;
         // printf("[UDSClient.c(UDSClient_unixSocketConnectPollThread)]g_unixSocketReconnectFlag==1\n");
         // printf("[UDSClient.c(UDSClient_unixSocketConnectPollThread)] connect to server success\n");
@@ -2130,6 +2359,111 @@ void *UDSClient_unixSocketConnectPollThread(void *arg)
           UDSClient_unixSocketConnectPollLogin();
           pthread_create(&unixSocketClientPollid, NULL, UDSClient_unixSocketClientPollThread, NULL);
         }
+      }
+    }
+
+    // 连接健康检查: 已连接状态下周期性检测连接是否断开
+    if (unixSocketClientConnectCount == 0 && unixSocketConnectToServerFlag == 1)
+    {
+      static int health_check_counter = 0;
+      health_check_counter++;
+      //lcg260408: 每10秒检查一次(2 * 5秒sleep), 缩短健康检查周期加快断连检测;
+      if (health_check_counter >= 2)
+      {
+        health_check_counter = 0;
+        // 使用 getpeername 检测连接是否仍然有效(对端断连时返回ENOTCONN)
+        struct sockaddr_un peer_addr;
+        socklen_t peer_len = sizeof(peer_addr);
+        int connection_lost = 0;
+        if (G_UDSClientFd10 < 0 || getpeername(G_UDSClientFd10, (struct sockaddr *)&peer_addr, &peer_len) == -1) {
+          connection_lost = 1;
+        }
+        peer_len = sizeof(peer_addr);
+        if (G_UDSClientFd11 < 0 || getpeername(G_UDSClientFd11, (struct sockaddr *)&peer_addr, &peer_len) == -1) {
+          connection_lost = 1;
+        }
+        peer_len = sizeof(peer_addr);
+        if (G_UDSClientFd12 < 0 || getpeername(G_UDSClientFd12, (struct sockaddr *)&peer_addr, &peer_len) == -1) {
+          connection_lost = 1;
+        }
+        if (connection_lost)
+        {
+          //lcg260408: 健康检查检测到断连, 直接调用ReconnectAfterUpgrade快速重连;
+          unixSocketConnectToServerFlag = 0;
+          utils_uds_log("健康检查检测到UDS断连, 调用ReconnectAfterUpgrade快速重连");
+          printf("[UDSClient] 健康检查检测到断连, 调用ReconnectAfterUpgrade快速重连\n");
+          UDSClient_ReconnectAfterUpgrade();
+
+          if (unixSocketConnectToServerFlag == 1) {
+            utils_uds_log("健康检查断连后快速重连成功");
+          } else {
+            utils_uds_log("健康检查断连后快速重连失败, 将进入死锁恢复流程");
+          }
+        }
+      }
+    }
+
+    //lcg260408: 修复重连死锁: count归零但从未连接成功时, 每60秒自动重试;
+    {
+      static int uds_dead_state_counter = 0;          //lcg260408: 60秒计时计数器;
+      static int uds_deadlock_restart_count = 0;      //lcg260408: 记录死锁恢复次数, 首次只重连, 再次才kill+restart;
+      if (unixSocketClientConnectCount == 0 && unixSocketConnectToServerFlag == 0)
+      {
+        uds_dead_state_counter++;
+        if (uds_dead_state_counter >= 12)  // 12 * 5秒 = 60秒
+        {
+          uds_dead_state_counter = 0;
+          uds_deadlock_restart_count++;
+
+          if (uds_deadlock_restart_count == 1)
+          {
+            //lcg260408: 第1次死锁恢复: 只重置计数器重试连接, 不kill phrozen_master;
+            printf("[UDSClient] 检测到连接死锁状态(第1次), 重新尝试连接...\n");
+            utils_uds_log("检测到连接死锁状态(第%d次), 重新尝试连接 (count=%d, flag=%d)",
+                          uds_deadlock_restart_count, unixSocketClientConnectCount, unixSocketConnectToServerFlag);
+
+            // 关闭旧的fd并重新初始化socket
+            if (G_UDSClientFd10 > 0) { close(G_UDSClientFd10); G_UDSClientFd10 = -1; }
+            if (G_UDSClientFd11 > 0) { close(G_UDSClientFd11); G_UDSClientFd11 = -1; }
+            if (G_UDSClientFd12 > 0) { close(G_UDSClientFd12); G_UDSClientFd12 = -1; }
+            UDSClient_InitUDSSocket10();
+            UDSClient_InitUDSSocket11();
+            UDSClient_InitUDSSocket12();
+
+            // 重置计数器, 重新进入连接尝试模式
+            unixSocketClientConnectCount = DEF_UNIXSOCKETCONNECTCNT;
+          }
+          else
+          {
+            //lcg260408: 第2次及以后: 重连仍失败, kill并重启phrozen_master后重试;
+            printf("[UDSClient] 检测到连接死锁状态(第%d次), UDS重连耗尽, kill并重启phrozen_master\n", uds_deadlock_restart_count);
+            utils_uds_log("检测到连接死锁状态(第%d次), UDS重连耗尽, 正在kill并重启phrozen_master...", uds_deadlock_restart_count);
+
+            system("killall -9 phrozen_master 2>/dev/null");
+            sleep(2);
+            system("/home/mks/klipper/klippy/extras/phrozen_dev/frp-oms/phrozen_master &");
+            sleep(3);  //lcg260408: 等待phrozen_master启动并创建socket文件;
+            utils_uds_log("phrozen_master已重启(第%d次), 重新尝试UDS连接", uds_deadlock_restart_count);
+            printf("[UDSClient] phrozen_master已重启(第%d次), 重新尝试UDS连接\n", uds_deadlock_restart_count);
+
+            // 关闭旧的fd并重新初始化socket
+            if (G_UDSClientFd10 > 0) { close(G_UDSClientFd10); G_UDSClientFd10 = -1; }
+            if (G_UDSClientFd11 > 0) { close(G_UDSClientFd11); G_UDSClientFd11 = -1; }
+            if (G_UDSClientFd12 > 0) { close(G_UDSClientFd12); G_UDSClientFd12 = -1; }
+            UDSClient_InitUDSSocket10();
+            UDSClient_InitUDSSocket11();
+            UDSClient_InitUDSSocket12();
+
+            // 重置计数器, 重新进入连接尝试模式
+            unixSocketClientConnectCount = DEF_UNIXSOCKETCONNECTCNT;
+          }
+        }
+      }
+      else
+      {
+        //lcg260408: 连接恢复正常(成功或正在尝试中), 重置死锁恢复计数器;
+        uds_dead_state_counter = 0;
+        uds_deadlock_restart_count = 0;
       }
     }
 

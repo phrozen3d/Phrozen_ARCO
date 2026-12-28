@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include <errno.h>
 #include <time.h>
+#include <stdbool.h>
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -67,21 +68,24 @@
 #include <gpiod.h>
 #include <unistd.h>
 
-// extern bool logger_log(const char *msg);
+// extern bool log_states_logger_log(const char *msg);
 
 // lancaigang240415：
 // lancaigang240416：
 // lancaigang240417：
 // lancaigang240418：添加版本信息
 
-#define FW_VERSION 25097 //25086 FW_VERSION SOFTVERSION_DATA都要改版本号
-#define SOFTVERSION_DATA "1.9.7-oss" // open-source build of official 1.9.7
-#define HARDVERSION_DATA "1.9.7" //
+#define FW_VERSION 25099 //25086 FW_VERSION SOFTVERSION_DATA都要改版本号               16.16.25097
+#define SOFTVERSION_DATA "1.9.9-oss" // open-source build of official 1.9.9
+#define HARDVERSION_DATA "1.9.9" //
+
+
+
+#define MKS_VERSION 251101
+#define PRZ_VERSION 251102
 #ifndef MAIN_VERSION
 #define MAIN_VERSION MKS_VERSION  //主板是mks还是自研主板 (override: make BOARD=prz)
 #endif
-#define MKS_VERSION 251101 
-#define PRZ_VERSION 251102
 #define HW_VERSION 10
 #define IMAGE_VERSION 10
 // #    define DRIVER_CODE //如Linux主板+多个完全相同固件的MCU，需要协议通过SN号区分
@@ -104,6 +108,10 @@
 // # // 陶晶池串口屏虚拟App-12 12
 //  #    // klipper-phrozen插件-16 16
 
+#define ENABLE_ALL_LOG
+
+
+
 #ifndef CONSUMER
 #define CONSUMER "Consumer"
 #endif
@@ -124,10 +132,267 @@
 
 #define TRUE 1
 
+// lancaigang260325: ANSI颜色转义码定义，用于终端彩色输出
+#define ANSI_COLOR_RED     "\x1b[31m"
+#define ANSI_COLOR_GREEN   "\x1b[32m"
+#define ANSI_COLOR_YELLOW  "\x1b[33m"
+#define ANSI_COLOR_BLUE    "\x1b[34m"
+#define ANSI_COLOR_MAGENTA "\x1b[35m"
+#define ANSI_COLOR_CYAN    "\x1b[36m"
+#define ANSI_COLOR_WHITE   "\x1b[37m"
+#define ANSI_COLOR_RESET   "\x1b[0m"
+
+/* ---- 扩展 ANSI 颜色定义 ---- lancaigang 2026-03-26 */
+#define ANSI_COLOR_BOLD_RED     "\x1b[1;31m"
+#define ANSI_COLOR_BOLD_GREEN   "\x1b[1;32m"
+#define ANSI_COLOR_BOLD_YELLOW  "\x1b[1;33m"
+#define ANSI_COLOR_BOLD_BLUE    "\x1b[1;34m"
+#define ANSI_COLOR_BOLD_MAGENTA "\x1b[1;35m"
+#define ANSI_COLOR_BOLD_CYAN    "\x1b[1;36m"
+#define ANSI_COLOR_BOLD_WHITE   "\x1b[1;37m"
+#define ANSI_COLOR_LIGHT_RED    "\x1b[91m"
+#define ANSI_COLOR_LIGHT_GREEN  "\x1b[92m"
+#define ANSI_COLOR_LIGHT_YELLOW "\x1b[93m"
+#define ANSI_COLOR_LIGHT_BLUE   "\x1b[94m"
+#define ANSI_COLOR_LIGHT_MAGENTA "\x1b[95m"
+#define ANSI_COLOR_LIGHT_CYAN   "\x1b[96m"
+#define ANSI_COLOR_ORANGE       "\x1b[38;5;208m"
+#define ANSI_COLOR_PINK         "\x1b[38;5;213m"
+#define ANSI_COLOR_GRAY         "\x1b[90m"
+
+// lancaigang260325: 日志时间戳辅助宏，获取当前日期时分秒;
+#define PRZ_LOG_TIME_FMT "%04d-%02d-%02d %02d:%02d:%02d"
+#define PRZ_LOG_TIME_VAL \
+    ({\
+        time_t _t = time(NULL);\
+        struct tm *_tm = localtime(&_t);\
+        _tm;\
+    })
+
+// lancaigang260325: 声明异步日志写入接口，定义于 log_states.c;
+extern bool log_states_logger_log(const char *msg);
+
+/* ---- 日志开关控制宏 ---- lancaigang 2026-04-02 */
+/* 
+ * 使用方法：
+ * 1. 在 Makefile 的 CFLAGS 中添加 -DENABLE_ALL_LOG 开启所有日志
+ * 2. 或在编译命令中直接添加 -DENABLE_ALL_LOG
+ * 3. 未定义 ENABLE_ALL_LOG 时，仅保留 ERROR/FATAL 级别日志
+ *
+ * 示例 (Makefile):
+ *   CFLAGS += -DENABLE_ALL_LOG    # 开启所有日志
+ *   # CFLAGS -= -DENABLE_ALL_LOG  # 仅保留 ERROR/FATAL
+ */
+
+/* PRZ_LOGE - 错误日志（红色），始终开启 */
+#define PRZ_LOGE(fmt, ...) do { \
+    struct tm *_tm = PRZ_LOG_TIME_VAL; \
+    char _prz_log_buf[2048]; \
+    snprintf(_prz_log_buf, sizeof(_prz_log_buf), \
+        ANSI_COLOR_RED "[ERROR][" PRZ_LOG_TIME_FMT "][%s][%s] " fmt ANSI_COLOR_RESET "\n", \
+        _tm->tm_year+1900, _tm->tm_mon+1, _tm->tm_mday, \
+        _tm->tm_hour, _tm->tm_min, _tm->tm_sec, \
+        __FILE__, __func__, ##__VA_ARGS__); \
+    printf("%s", _prz_log_buf); \
+} while(0)
+
+/* PRZ_LOGF - 致命日志（加粗红色），始终开启 */
+#define PRZ_LOGF(fmt, ...) do { \
+    struct tm *_tm = PRZ_LOG_TIME_VAL; \
+    char _prz_log_buf[2048]; \
+    snprintf(_prz_log_buf, sizeof(_prz_log_buf), \
+        ANSI_COLOR_BOLD_RED "[FATAL][" PRZ_LOG_TIME_FMT "][%s][%s] " fmt ANSI_COLOR_RESET "\n", \
+        _tm->tm_year+1900, _tm->tm_mon+1, _tm->tm_mday, \
+        _tm->tm_hour, _tm->tm_min, _tm->tm_sec, \
+        __FILE__, __func__, ##__VA_ARGS__); \
+    printf("%s", _prz_log_buf); \
+} while(0)
+
+
+
+
+/* PRZ_LOGW - 警告日志（黄色），受开关控制 */
+#ifdef ENABLE_ALL_LOG
+#define PRZ_LOGW(fmt, ...) do { \
+    struct tm *_tm = PRZ_LOG_TIME_VAL; \
+    char _prz_log_buf[2048]; \
+    snprintf(_prz_log_buf, sizeof(_prz_log_buf), \
+        ANSI_COLOR_YELLOW "[WARN][" PRZ_LOG_TIME_FMT "][%s][%s] " fmt ANSI_COLOR_RESET "\n", \
+        _tm->tm_year+1900, _tm->tm_mon+1, _tm->tm_mday, \
+        _tm->tm_hour, _tm->tm_min, _tm->tm_sec, \
+        __FILE__, __func__, ##__VA_ARGS__); \
+    printf("%s", _prz_log_buf); \
+} while(0)
+#else
+#define PRZ_LOGW(fmt, ...) do{}while(0)
+#endif
+
+/* PRZ_LOGI - 信息日志（绿色），受开关控制 */
+#ifdef ENABLE_ALL_LOG
+#define PRZ_LOGI(fmt, ...) do { \
+    struct tm *_tm = PRZ_LOG_TIME_VAL; \
+    char _prz_log_buf[2048]; \
+    snprintf(_prz_log_buf, sizeof(_prz_log_buf), \
+        ANSI_COLOR_GREEN "[INFO][" PRZ_LOG_TIME_FMT "][%s][%s] " fmt ANSI_COLOR_RESET "\n", \
+        _tm->tm_year+1900, _tm->tm_mon+1, _tm->tm_mday, \
+        _tm->tm_hour, _tm->tm_min, _tm->tm_sec, \
+        __FILE__, __func__, ##__VA_ARGS__); \
+    printf("%s", _prz_log_buf); \
+} while(0)
+#else
+#define PRZ_LOGI(fmt, ...) do{}while(0)
+#endif
+
+/* PRZ_LOGD - 调试日志（蓝色），受开关控制 */
+#ifdef ENABLE_ALL_LOG
+#define PRZ_LOGD(fmt, ...) do { \
+    struct tm *_tm = PRZ_LOG_TIME_VAL; \
+    char _prz_log_buf[2048]; \
+    snprintf(_prz_log_buf, sizeof(_prz_log_buf), \
+        ANSI_COLOR_BLUE "[DEBUG][" PRZ_LOG_TIME_FMT "][%s][%s] " fmt ANSI_COLOR_RESET "\n", \
+        _tm->tm_year+1900, _tm->tm_mon+1, _tm->tm_mday, \
+        _tm->tm_hour, _tm->tm_min, _tm->tm_sec, \
+        __FILE__, __func__, ##__VA_ARGS__); \
+    printf("%s", _prz_log_buf); \
+} while(0)
+#else
+#define PRZ_LOGD(fmt, ...) do{}while(0)
+#endif
+
+/* PRZ_LOGV - 详细日志（青色），受开关控制 */
+#ifdef ENABLE_ALL_LOG
+#define PRZ_LOGV(fmt, ...) do { \
+    struct tm *_tm = PRZ_LOG_TIME_VAL; \
+    char _prz_log_buf[2048]; \
+    snprintf(_prz_log_buf, sizeof(_prz_log_buf), \
+        ANSI_COLOR_CYAN "[VERB][" PRZ_LOG_TIME_FMT "][%s][%s] " fmt ANSI_COLOR_RESET "\n", \
+        _tm->tm_year+1900, _tm->tm_mon+1, _tm->tm_mday, \
+        _tm->tm_hour, _tm->tm_min, _tm->tm_sec, \
+        __FILE__, __func__, ##__VA_ARGS__); \
+    printf("%s", _prz_log_buf); \
+} while(0)
+#else
+#define PRZ_LOGV(fmt, ...) do{}while(0)
+#endif
+
+/* PRZ_LOGM - 重要日志（紫色），受开关控制 */
+#ifdef ENABLE_ALL_LOG
+#define PRZ_LOGM(fmt, ...) do { \
+    struct tm *_tm = PRZ_LOG_TIME_VAL; \
+    char _prz_log_buf[2048]; \
+    snprintf(_prz_log_buf, sizeof(_prz_log_buf), \
+        ANSI_COLOR_MAGENTA "[IMPORT][" PRZ_LOG_TIME_FMT "][%s][%s] " fmt ANSI_COLOR_RESET "\n", \
+        _tm->tm_year+1900, _tm->tm_mon+1, _tm->tm_mday, \
+        _tm->tm_hour, _tm->tm_min, _tm->tm_sec, \
+        __FILE__, __func__, ##__VA_ARGS__); \
+    printf("%s", _prz_log_buf); \
+} while(0)
+#else
+#define PRZ_LOGM(fmt, ...) do{}while(0)
+#endif
+
+/* PRZ_LOGF - 致命日志（加粗红色）lancaigang 2026-03-26 - 已在上面定义，此处跳过 */
+
+/* 通知日志（亮蓝色）lancaigang 2026-03-26 - 受开关控制 */
+#ifdef ENABLE_ALL_LOG
+#define PRZ_LOGN(fmt, ...) do { \
+    struct tm *_tm = PRZ_LOG_TIME_VAL; \
+    char _prz_log_buf[2048]; \
+    snprintf(_prz_log_buf, sizeof(_prz_log_buf), \
+        ANSI_COLOR_LIGHT_BLUE "[NOTICE][" PRZ_LOG_TIME_FMT "][%s][%s] " fmt ANSI_COLOR_RESET "\n", \
+        _tm->tm_year+1900, _tm->tm_mon+1, _tm->tm_mday, \
+        _tm->tm_hour, _tm->tm_min, _tm->tm_sec, \
+        __FILE__, __func__, ##__VA_ARGS__); \
+    printf("%s", _prz_log_buf); \
+} while(0)
+#else
+#define PRZ_LOGN(fmt, ...) do{}while(0)
+#endif
+
+/* 成功日志（加粗绿色）lancaigang 2026-03-26 - 受开关控制 */
+#ifdef ENABLE_ALL_LOG
+#define PRZ_LOGS(fmt, ...) do { \
+    struct tm *_tm = PRZ_LOG_TIME_VAL; \
+    char _prz_log_buf[2048]; \
+    snprintf(_prz_log_buf, sizeof(_prz_log_buf), \
+        ANSI_COLOR_BOLD_GREEN "[SUCCESS][" PRZ_LOG_TIME_FMT "][%s][%s] " fmt ANSI_COLOR_RESET "\n", \
+        _tm->tm_year+1900, _tm->tm_mon+1, _tm->tm_mday, \
+        _tm->tm_hour, _tm->tm_min, _tm->tm_sec, \
+        __FILE__, __func__, ##__VA_ARGS__); \
+    printf("%s", _prz_log_buf); \
+} while(0)
+#else
+#define PRZ_LOGS(fmt, ...) do{}while(0)
+#endif
+
+/* 追踪日志（灰色）lancaigang 2026-03-26 - 受开关控制 */
+#ifdef ENABLE_ALL_LOG
+#define PRZ_LOGT(fmt, ...) do { \
+    struct tm *_tm = PRZ_LOG_TIME_VAL; \
+    char _prz_log_buf[2048]; \
+    snprintf(_prz_log_buf, sizeof(_prz_log_buf), \
+        ANSI_COLOR_GRAY "[TRACE][" PRZ_LOG_TIME_FMT "][%s][%s] " fmt ANSI_COLOR_RESET "\n", \
+        _tm->tm_year+1900, _tm->tm_mon+1, _tm->tm_mday, \
+        _tm->tm_hour, _tm->tm_min, _tm->tm_sec, \
+        __FILE__, __func__, ##__VA_ARGS__); \
+    printf("%s", _prz_log_buf); \
+} while(0)
+#else
+#define PRZ_LOGT(fmt, ...) do{}while(0)
+#endif
+
+/* 橙色日志 lancaigang 2026-03-26 - 受开关控制 */
+#ifdef ENABLE_ALL_LOG
+#define PRZ_LOGO(fmt, ...) do { \
+    struct tm *_tm = PRZ_LOG_TIME_VAL; \
+    char _prz_log_buf[2048]; \
+    snprintf(_prz_log_buf, sizeof(_prz_log_buf), \
+        ANSI_COLOR_ORANGE "[ORANGE][" PRZ_LOG_TIME_FMT "][%s][%s] " fmt ANSI_COLOR_RESET "\n", \
+        _tm->tm_year+1900, _tm->tm_mon+1, _tm->tm_mday, \
+        _tm->tm_hour, _tm->tm_min, _tm->tm_sec, \
+        __FILE__, __func__, ##__VA_ARGS__); \
+    printf("%s", _prz_log_buf); \
+} while(0)
+#else
+#define PRZ_LOGO(fmt, ...) do{}while(0)
+#endif
+
+/* 粉色日志 lancaigang 2026-03-26 - 受开关控制 */
+#ifdef ENABLE_ALL_LOG
+#define PRZ_LOGP(fmt, ...) do { \
+    struct tm *_tm = PRZ_LOG_TIME_VAL; \
+    char _prz_log_buf[2048]; \
+    snprintf(_prz_log_buf, sizeof(_prz_log_buf), \
+        ANSI_COLOR_PINK "[PINK][" PRZ_LOG_TIME_FMT "][%s][%s] " fmt ANSI_COLOR_RESET "\n", \
+        _tm->tm_year+1900, _tm->tm_mon+1, _tm->tm_mday, \
+        _tm->tm_hour, _tm->tm_min, _tm->tm_sec, \
+        __FILE__, __func__, ##__VA_ARGS__); \
+    printf("%s", _prz_log_buf); \
+} while(0)
+#else
+#define PRZ_LOGP(fmt, ...) do{}while(0)
+#endif
+
+/* ---- PRZ_LOG 别名定义（兼容全称写法） ---- lancaigang 2026-03-25 */
+/* 这些别名会自动继承上面定义的开关控制特性 */
+#define PRZ_LOG_ERROR   PRZ_LOGE // 红色 - 始终开启
+#define PRZ_LOG_WARN    PRZ_LOGW //黄色 - 受开关控制
+#define PRZ_LOG_INFO    PRZ_LOGI //绿色 - 受开关控制
+#define PRZ_LOG_DEBUG   PRZ_LOGD //蓝色 - 受开关控制
+#define PRZ_LOG_VERBOSE PRZ_LOGV //青色 - 受开关控制
+#define PRZ_LOG_IMPORT  PRZ_LOGM //紫色 - 受开关控制
+
+#define PRZ_LOG_FATAL   PRZ_LOGF //加粗红色 - 始终开启
+#define PRZ_LOG_NOTICE  PRZ_LOGN //亮蓝色 - 受开关控制
+#define PRZ_LOG_SUCCESS PRZ_LOGS //加粗绿色 - 受开关控制
+#define PRZ_LOG_TRACE   PRZ_LOGT // 灰色 - 受开关控制
+#define PRZ_LOG_ORANGE  PRZ_LOGO // 橙色日志 - 受开关控制
+#define PRZ_LOG_PINK    PRZ_LOGP // 粉色日志 - 受开关控制
+
 extern int G_ota_client_fd;
-extern int launch_single_instance(const char *path);
-extern void send_json_response(int client_fd, const char *cmd, const char *message, cJSON *data);
-extern void sigchld_handler(int sig);
+extern int tcpserver_launch_single_instance(const char *path);
+extern void tcpserver_send_json_response(int client_fd, const char *cmd, const char *message, cJSON *data);
+extern void tcpserver_sigchld_handler(int sig);
 
 //
 #define UARTPHREAD 0X0000
@@ -286,38 +551,51 @@ typedef struct
 } His_Name_Set;
 extern His_Name_Set G_hisnameset;
 
+
+
+
+
 typedef struct
 {
    char name[128];  // 名字
-   char Pname[128]; // 路径加名字
+   // char Pname[128]; // 路径加名字
+   char Pname[256]; // 路径加名字，警告，改为256；
    int num;
    int stats;
+   int total;  // lancaigang260330: 本次复制的总文件数,用于计算进度百分比;
 
-} ChooseData; // 被选择的数据
-extern ChooseData G_choosedata;
+} FileChooseDataST; // 被选择的数据
+extern FileChooseDataST g_file_choose_data_st;
+
+
+
+
 
 typedef struct
 {
-   // ChooseData G_choosedata[50];
-   int G_choosedata[200]; // 记录哪个被选中
+   int multi_fille_choosed[200]; // 记录哪个被选中
    int sum;
    int dele_now; // 每次删除得第几个
 
-} G_choosedata_multi; // 多选
+} MultiFileChooseST; // 多选
+extern MultiFileChooseST g_file_choose_multi_history_file_st;   // 多选历史记录
+extern MultiFileChooseST g_file_choose_multi_local_file_st; // 多选记录
+extern MultiFileChooseST g_file_choose_multi_usb_file_st;   // 多选记录
 
-extern G_choosedata_multi G_choosedata_multi_his;   // 多选历史记录
-extern G_choosedata_multi G_choosedata_multi_local; // 多选记录
-extern G_choosedata_multi G_choosedata_multi_usb;   // 多选记录
+
+
+
 
 typedef struct
 {
-
    int id;
    int type; // 0：无按键 1：一个按键 2：两个按键
    char message[1024];
 
 } PopupData; // 打印加载数据
 extern PopupData G_popupdata;
+
+
 
 typedef struct
 {
@@ -353,8 +631,8 @@ typedef struct
    int Lo_speed;           // 用于计算
    double Lo_speed_factor; // 用于计算
 
-   int G_waittime;       // 打印前休息60秒用于电机冷却
-   int G_waittime_state; // 打印前休息60秒用于电机冷却
+   int motor_cooling_wait_time_count;       // 打印前休息60秒用于电机冷却
+   int motor_cooling_wait_time_flag; // 打印前休息60秒用于电机冷却
 
    //
    char print_file_path[200];
@@ -390,7 +668,9 @@ typedef struct
    char print_filament_types[16][32];
 
 } PrintingData; // 打印加载数据
-extern PrintingData G_printingdata;
+extern PrintingData g_in_printing_data_st;
+
+
 
 typedef struct
 {
@@ -490,25 +770,31 @@ typedef struct
 } Wifi_Name_Set;
 extern Wifi_Name_Set G_wifinameset;
 
+
+
+//lancaigang260330: 步进电机使能状态;
 typedef struct
 {
    int x;
    int y;
    int z;
-} Stepper_Enable;
-extern Stepper_Enable G_stepper;
+} StepperEnableST;
+extern StepperEnableST g_stepper_enable_st;
 
-extern pthread_t G_TimeFind_pthread;
-extern pthread_t G_WifiManage_pthread;
-extern pthread_t G_Uart_pthread;
-extern pthread_t G_Websocket_pthread;
-extern pthread_t G_Webreceive_pthread;
+
+
+
+extern pthread_t g_time_find_5s_task_id;
+extern pthread_t g_wifi_manage_pthread_id;
+extern pthread_t g_uart_pthread;
+extern pthread_t g_websocket_pthread_id;
+extern pthread_t g_webreceive_pthread_id;
 extern pthread_t G_Usb_pthread;
-extern pthread_t G_Picture_pthread;
+extern pthread_t g_picture_pthread;
 extern pthread_t G_Popup_pthread;
 extern pthread_t G_Time_pthread;
-extern pthread_t G_Log_pthread;
-extern pthread_t G_TcpServer_pthread;
+extern pthread_t g_log_states_pthread_id;
+extern pthread_t g_tcpserver_pthread_id;
 
 extern int G_First_print;
 
@@ -519,17 +805,17 @@ extern char G_UsbPath[128];
 extern char G_ALLUpdatePath[128];
 extern char G_LocalPath[128];
 extern char G_PrintPath[10];
-extern int G_webreadfd;
+extern int g_printer_status_readfd;
 extern int G_wifistates;
 extern int G_usbstates;
 extern int G_keyboard;
-extern int G_Websocketfd;
+extern int g_websocket_clientfd;
 extern int G_RET;
-extern int G_Uartfd;
+extern int g_uart_screen_fd;
 extern char G_Updatepath[200];
 extern char G_MachineName[32];
-extern char G_info[2048];
-extern int G_LED;
+extern char g_moonraker_subscribe_printer_info[2048];
+extern int g_dev_led_status;
 extern int G_Language;
 extern int G_Wifi_Refresh;
 
@@ -544,21 +830,21 @@ extern int G_RESUME; // huifu
 
 extern int G_printfinish; // 打印完成重启klipper标志
 
-extern int G_state;           // 断连后可以重连
+extern int g_klipper_abnormal_state_code;           // 断连后可以重连
 extern int G_AMSstate;        // 是否连接多色
 extern int G_AMSstate_states; // 是否进入多色页面
-extern int G_Printplan;       // 是否发送打印成功
+extern int g_print_task_ok;       // 是否发送打印成功
 extern int G_Vibrate;         // 振动调频第几步
-extern int G_Picsend;         // 发图
+extern int g_thumb_picture_send_flag;         // 发缩略图
 extern int G_Picsates;        // 是否有图片
 extern int G_Passage;         // 第几通道
 extern int G_Mode;            // 打印方式  usb/本地/历史
 extern int G_Bedmesh;         // 是否调平 1：需要 0 ：不需要（默认）
-extern int G_confirm;         // 初始0 进入系统才1
+extern int g_websocket_ready;         // 初始0 进入系统才1
 extern int G_Nozzle;          // 统计切刀错误次数  每次打印不超过5次失败，不然提示切刀问题并且取消打印
-extern int G_Choose;          // 选择  1：usb 2:local
-extern int G_WaitTime;        // 记录亮屏时间
-extern int G_SetWaitTime;     // 设置待机时间
+extern int g_filelist_type_choose;          // 选择  1：usb 2:local
+extern int g_screensaver_wait_time_count;        // 记录亮屏时间
+extern int g_screensaver_set_wait_time;     // 设置待机时间
 extern double G_z_offset;     // 设置的偏移
 extern int G_calibration;     // 确认在做哪一个检测 0：调平加热 1：调平 2：振动测 3：pid
 extern int G_First_calibrationNum;
@@ -588,6 +874,10 @@ extern int G_print_cancel_states;
 extern int G_ams_update_state; // 更新状态以及超时等
 extern int G_ams_update_time;
 extern int G_ams_update_value;
+extern int g_upgrade_last_progress;    //lcg260407: 上次记录的升级进度值;
+extern int g_upgrade_stalled_count;    //lcg260407: 进度停滞计数(每5秒+1);
+//lcg260409: 升级UDS响应标志(通用), 用于超时检测;
+extern volatile int g_upgrade_uds_response_received;
 
 extern int G_print_pause_states;
 extern int G_print_pause;
@@ -608,11 +898,11 @@ extern int clear_directory(const char *dir_path);
 extern char* get_slash_and_after(const char* input);
 // extern char* replace_usb_path(const char* original_path);
 
-extern int utils_read_with_timeout(int fd, void *buf, size_t count, int timeout_ms);
+extern int utils_fd_read_buffer_with_timeout(int fd, void *buf, size_t count, int timeout_ms);
 
 extern void Usb_pthread_pic(const char *filename);
 
-extern void remove_newlines(char *str, size_t buf_size) ;
+extern void utils_remove_newlines(char *str, size_t buf_size) ;
 
 // 支持的数据类型
 typedef enum {
@@ -628,47 +918,47 @@ extern char printer_gcode_macro_version[32]; // 对应 printer_gcode_macro.cfg
 extern char printer_version[32];             // 对应 printer.cfg
 extern int extract_version_from_file(const char *filename);
 
-extern void clear_wifi_networks();
-extern void select_wifi_networks();
+extern void wifi_manage_pthread_clear_all_exist_wifi();
+extern void wifi_manage_pthread_select_wifi_scan();
 
 extern void run_a_gcode(char *gcode);
 
 // main
 extern int main_uartinit();
-extern int main_ScreenUpdate(char path[]);
-extern int main_JudegFirst();
+extern int main_screen_fw_update(char path[]);
+extern int main_judeg_first_user_config();
 extern void main_init();
-extern int main_Systemsave();
-extern void main_DATA_init();
+extern int main_system_save_user_config();
+extern void main_file_abnormal_init();
 
-extern int main_SystemReset_update(int num);
-extern int main_JudegFirst_update();
+extern int main_reset_firmware_update_config_file(int num);
+extern int main_judeg_first_update_user_config();
 // 线程锁
-extern pthread_mutex_t G_UartMute;
+extern pthread_mutex_t g_uart_screen_lock;
 extern pthread_mutex_t plr_file_mutex;
 
 // 线程
-extern void *TimeFind_pthread(void *arg); // wifi扫描_线程
+extern void *time_find_5s_task_pthread(void *arg);
 
 extern int utils_get_videosater();
 
-extern void *WifiManage_pthread(void *arg);                // wifi连接处理_线程
-extern int WifiManage_pthread_wifi(void);                  // 接收扫描结果
-extern int WifiManage_pthread_results(char *scan_results); // 解析wifi名字等信息
-extern void WifiManage_pthread_wifiSend(char pagetable[]); // 发送信息到屏幕
-extern int WifiManage_pthread_add_wifi(int num);           // 连接wifi
-extern int WifiManage_connect_open_wifi(int num) ;
-extern int WifiManage_pthread_close_wifi();
-extern void WifiManage_pthread_movewifi(int num);
-extern int WifiManage_pthread_start_wifi();
+extern void *wifi_manage_pthread_main(void *arg);                // wifi连接处理_线程
+extern int wifi_manage_pthread_get_scan_wifi_result(void);                  // 接收扫描结果
+extern int wifi_manage_pthread_scan_results_to_wifilist(char *scan_results); // 解析wifi名字等信息
+extern void wifi_manage_pthread_wifilist_page_send(char pagetable[]); // 发送信息到屏幕
+extern int wifi_manage_pthread_connect_encrypted_wifi(int num);           // 连接wifi
+extern int wifi_manage_pthread_connect_open_wifi(int num) ;
+extern int wifi_manage_pthread_close_current_wifi();
+extern void wifi_manage_pthread_move_exchange_wifi(int num);
+extern int wifi_manage_pthread_start_get_current_connected_wifi();
 
-extern void *Uart_pthread(void *arg);                                              // 串口线程
-extern void Uart_pthread_cmd(char *cmd);                                           // 处理串口信息
-extern void Uart_pthread_cmddatasend(int pthread, int addr, int data, int states); // 填充全局数据结构体
+extern void *uart_pthread_init(void *arg);                                              // 串口线程
+extern void uart_pthread_dispatch_cmd(char *cmd);                                           // 处理串口信息
+extern void uart_pthread_cmddata_send(int pthread, int addr, int data, int states); // 填充全局数据结构体
 
-extern void *Websocket_pthread(void *arg);
-extern void Websocket_pthread_client();
-extern void Websocket_pthread_client_send(char qwe[]);
+extern void *websocket_pthread_main_init(void *arg);
+extern void websocket_pthread_client_init();
+extern void websocket_pthread_client_send(char qwe[]);
 
 extern void *Usb_pthread(void *arg);
 extern void Usb_pthread_usbSend(char pagetable[]);
@@ -677,15 +967,15 @@ extern void Usb_pthread_localSkip(int num);
 extern void Usb_pthread_localSend(char pagetable[]);
 extern void Usb_pthread_hisSend(char pagetable[]);
 extern void Usb_pthread_hisSkip(int num);
-extern void Usb_pthread_usbchooseSend(char pagetable[]);
+extern void usb_pthread_usbfile_choose_send(char pagetable[]);
 extern void Usb_pthread_localchooseSend(char pagetable[]);
 extern void Usb_pthread_hischooseSend(char pagetable[]);
-extern int WifiManage_pthread_again_wifi(void);
+extern int wifi_manage_pthread_reconnect_saved_wifi(void);
 
-extern void *Webreceive_pthread(void *arg);
+extern void *webreceive_pthread_main_init(void *arg);
 
-extern void *Picture_pthread(void *arg);
-extern int png_to_jpg(const char *png_file, const char *jpg_file);
+extern void *picture_pthread_init(void *arg);
+extern int picture_pthread_png_to_jpg(const char *png_file, const char *jpg_file);
 
 extern void *Popup_pthread(void *arg);
 extern void Popup_pthread_setdata(int id, int type, char message[]);
@@ -694,8 +984,8 @@ extern void *Time_pthread(void *arg);
 
 extern void *reprint_pthread(void *arg);
 
-extern void *log_pthread(void *arg);
-extern void *TcpServer_pthread(void *arg);
+extern void *log_states_pthread_main_init(void *arg);
+extern void *tcpserver_pthread_main_init(void *arg);
 
 extern void load_plr_data();
 
@@ -705,19 +995,19 @@ extern void cfg_archive_snapshot(const char *reason);
 extern int cfg_archive_copy_to(const char *dst);
 extern void cfg_archive_start(void);
 
-extern int Utils_off_led();
-extern int Utils_on_led();
+extern int utils_off_device_led();
+extern int utils_on_device_led();
 extern int Utils_on_usb_3();
-extern int Utils_get_led_status();
+extern int utils_get_led_status();
 extern int utils_uart_setup_9600(int fd);
 extern int utils_extractFilename(const char input[], char output[], size_t outputSize);
 extern int utils_Filename(const char input[], char outputBuffer[], size_t outputSize);
 extern int utils_FindVersionUpdate(char path[]);
 extern void utils_bubbleSort(int arr[], int n);
 extern int utils_UsbUpdateCFG(char path[]);
-extern int utils_by_id();
+extern int utils_check_klipper_mcu_usb_by_id();
 
-extern int clear_system_cache(void);
+extern int utils_clear_system_cache(void);
 
 extern void load_plr_data();
 extern void clean_plr_data();
@@ -726,12 +1016,12 @@ extern void start_plr_print();
 extern int utils_amsdate(char input[]);
 extern int utils_delete_hisdata(int hisdata_num);
 extern int utils_delete_usb_localdata(int data_num, int choose);
-extern int utils_cope_datastates(int data_num, int choose);
-extern int utils_cope_data(int data_num, int choose, int L_id, int num);
+extern int utils_check_copy_file_if_exist(int data_num, int choose);
+extern int utils_copy_file_to_target(int data_num, int choose, int L_id, int num);
 
 extern void main_version();
 
-extern int main_SystemReset();
+extern int main_reset_factory_default_config_file();
 
 extern void modify_config_file(const char *filename, const char *key, int new_value);
 
@@ -949,14 +1239,14 @@ extern uint16 G_UDSClientFdUpdateChannel;
 extern uint16 G_UDSClientFd12;
 
 extern pthread_t unixSocketConnectPollid;
-extern pthread_t timerPollid;
+extern pthread_t g_main_timer_poll_id;
 extern uint16 unixSocketConnectToServerFlag;
 extern int unixSocketClientConnectCount;
 extern uint16 unixsocketHeartbeatNum;
 extern uint16 unixsocketHeartbeatFlag;
-extern pthread_mutex_t G_UartMute;
+extern pthread_mutex_t g_uart_screen_lock;
 // lancaigang240408：添加标志位，升级过程中不允许其他线程收发串口屏数据
-extern uint8_t G_UpdateInProcessFlag;
+extern uint8_t g_updating_process_flag;
 
 extern uint16 UDSClient_InitUDSSocket10(void);
 extern uint16 UDSClient_InitUDSSocket11(void);
@@ -964,6 +1254,7 @@ extern uint16 UDSClient_InitUDSSocket12(void);
 
 extern void *UDSClient_unixSocketConnectPollThread(void *arg);
 extern int UDSClient_Reconnect(void);
+extern int UDSClient_ReconnectAfterUpgrade(void);
 
 extern int UDSClient_HMIScreenTftUpdatePercent(uint16_t UDSClientFd, int Percent);
 extern int UDSClient_HMIScreenVersionInfo(uint16_t UDSClientFd, uint16 HwVersion, uint16 ImageType, uint16 FwVersion);

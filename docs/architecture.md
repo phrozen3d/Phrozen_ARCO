@@ -21,7 +21,7 @@ flowchart TB
     mcu["Mainboard MCU · MKS SKIPR STM32F407<br/>Klipper firmware"]
     thr["MKS THR toolhead board"]
     lev["Leveling board · STM32F103<br/>leveling-board/"]
-    ams["AMS multi-color unit<br/>(optional, not open source)"]
+    ams["AMS multi-color unit<br/>(optional, firmware not yet published)"]
 
     tjc <-- "UART /dev/ttyS1" --> voron
     voron <-- "WebSocket JSON-RPC<br/>127.0.0.1:7125" --> moon
@@ -41,17 +41,17 @@ flowchart TB
 
 | Component in the diagram | Open source | Form | Repository and path | Build | Output |
 | --- | --- | --- | --- | --- | --- |
-| voronFDM | Yes | C source (V1.9.7) | Phrozen_ARCO `screen-app/` | `make BOARD=mks` / `BOARD=prz` in the Docker image | `voronFDM-mks`, `voronFDM-prz` |
+| voronFDM | Yes | C source (V1.9.9) | Phrozen_ARCO `screen-app/` | `make BOARD=mks` / `BOARD=prz` in the Docker image | `voronFDM-mks`, `voronFDM-prz` |
 | ota_control | Yes | C source with Eclipse Paho MQTT; credentials read on the printer | Phrozen_ARCO `ota/` | `make` in the Docker image, static libcurl/OpenSSL | `ota_control` |
-| Klipper + phrozen_dev plugin | Yes | Python source (V1.9.7) | phrozen3d/klipper branch `arco-v1.9.7`, `klippy/extras/phrozen_dev/` (submodule `klipper/`) | none; `scripts/package-usb-update.sh` packs it with the two binaries above | `phrozen_dev.zip` |
+| Klipper + phrozen_dev plugin | Yes | Python source (V1.9.9) | phrozen3d/klipper branch `phrozen-stable`, `klippy/extras/phrozen_dev/` (submodule `klipper/`) | none; `scripts/package-usb-update.sh` packs it with the two binaries above | `phrozen_dev.zip` |
 | Moonraker, Fluidd | Yes | Python source; prebuilt web app | phrozen3d/moonraker (submodule `moonraker/`), Phrozen_ARCO `fluidd/` | none | — |
 | TJC touch screen UI | Yes | TJC editor project `.HMI` | Phrozen_ARCO `hmi/` | TJC USART HMI editor (Windows), manual | `FW_Arco-HMI_H11I11_*.tft` |
 | Mainboard MCU (STM32F407) | Yes | Klipper MCU source + build settings | phrozen3d/klipper `src/`; settings in Phrozen_ARCO `config/klipper-mcu-skipr.config` | `make -C klipper` with arm-none-eabi-gcc in the Docker image | `klipper-skipr.bin` at `0x0800C000` |
 | Leveling board (STM32F103) | Yes | C source (STM32 HAL) | Phrozen_ARCO `leveling-board/` | `make` with arm-none-eabi-gcc in the Docker image; Keil project kept in `MDK-ARM/` | `arco-leveling.hex` |
-| Printer configuration | Yes | Klipper config (V1.9.7) | Phrozen_ARCO `config/` | none | `printer.cfg` etc. |
+| Printer configuration | Yes | Klipper config (V1.9.9) | Phrozen_ARCO `config/` | none | `printer.cfg` etc. |
 | Phrozen cloud | No | server-side service | — | — | — |
 | MKS THR toolhead board | No | vendor firmware | — | — | — |
-| AMS multi-color unit | No | no source available | — | — | — |
+| AMS multi-color unit | Not yet | source of the released AMS firmware (V25328) not yet published | — | — | — |
 
 `scripts/build-all.sh` builds every compiled component except the screen UI in one run
 and writes the results to `out/`. CI runs the same script after a secret scan.

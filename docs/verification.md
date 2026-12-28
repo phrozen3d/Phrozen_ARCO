@@ -1,46 +1,46 @@
 # Verification report
 
-This repository corresponds to the official ARCO firmware **V1.9.7** (package dated
-2026-03-13), the newest release whose screen-app and OTA sources are available.
+This repository corresponds to the official ARCO firmware **V1.9.9** (package dated
+2026-04-09), the latest official release. Only released firmware is published here.
 All checks were run with `scripts/build-all.sh` in the Docker image from
 `docker/Dockerfile` (Ubuntu 20.04 arm64).
 
 ## Summary
 
-| Component | Builds | Compared with official V1.9.7 | Tested on a printer |
+| Component | Builds | Compared with official V1.9.9 | Tested on a printer |
 | --- | --- | --- | --- |
-| screen-app (voronFDM) | Yes, both boards | All 289 functions of the official binary present | No |
-| ota (ota_control) | Yes | All 464 application functions present; only credential loading added | No |
+| screen-app (voronFDM) | Yes, both boards | All functions of the official binary present | No |
+| ota (ota_control) | Yes | All 461 application functions present; only credential loading added | No |
 | Klipper `phrozen_dev` plugin | Syntax check passes | Identical, except removed credentials | No |
 | USB update package | Yes | Identical, except removed credentials and our own binaries | No |
 | Klipper MCU firmware (SKIPR) | Yes | Settings match the board schematic and MKS firmware | No |
 | Leveling board | Yes (GCC) | RAM usage equal to the Keil build | No |
 | Touch screen (hmi) | Not built (TJC editor) | Not confirmed against V25098 | No |
 | Configuration | n/a | Identical (`printer.cfg` V25271) | No |
+| AMS unit firmware | Not included | Source of the released V25328 not yet published | No |
 
 Nothing built from this repository has **run on a printer yet**. The section
 "Hardware tests" lists what must pass before a release.
 
 ## Version relationship
 
-| | V1.9.7 (this repository) | V1.9.9 (latest official) |
+| Component | Version in V1.9.9 | Source here |
 | --- | --- | --- |
-| Screen app, OTA | Source here | Later changes, source not available |
-| Klipper plugin | klipper branch `arco-v1.9.7` | klipper branch `phrozen-stable` |
-| Screen firmware | V25098 | V25098 |
-| Configuration | V25271 | V25271 |
+| Screen app (`voronFDM`) | `FW_VERSION 25099` | `screen-app/` |
+| OTA (`ota_control`) | `16.16.25099` | `ota/` |
+| Klipper plugin | V1.9.9 | klipper branch `phrozen-stable` |
+| Screen firmware | V25098 | `hmi/` (not confirmed) |
+| Configuration | V25271 | `config/` |
+| AMS firmware | V25328 | not yet published |
 
-V1.9.8/V1.9.9 changed the screen app and OTA (OTA server connection fix, remote
-connection icon, update start-up order, fewer logs, copy-progress screen, AMS items) and
-`cmds.py` in the plugin. Installing this firmware on a printer that runs V1.9.8 or later
-removes those changes.
+Tag `v1.9.7-oss.3` remains available for the earlier V1.9.7-based release.
 
 ## Verify it yourself
 
 Requires Docker (about 10 minutes the first time).
 
 ```sh
-git clone --recurse-submodules --branch v1.9.7-oss.3 https://github.com/phrozen3d/Phrozen_ARCO.git
+git clone --recurse-submodules --branch v1.9.9-oss https://github.com/phrozen3d/Phrozen_ARCO.git
 cd Phrozen_ARCO
 scripts/build-all.sh            # must end with "== done"
 cat out/SHA256SUMS              # compare with the table below
@@ -48,7 +48,7 @@ scripts/package-usb-update.sh   # must print "USB update folder ready"
 scripts/secret-scan.sh          # must print "no leaks found"
 ```
 
-Expected `out/SHA256SUMS` for tag `v1.9.7-oss.3` (a different commit changes the
+Expected `out/SHA256SUMS` for tag `v1.9.9-oss` (a different commit changes the
 `voronFDM` and `klipper-skipr.bin` hashes, because both embed the git version):
 
 | File | SHA-256 |
@@ -71,13 +71,19 @@ with the submodule commit and needs a clone with tags (not shallow).
 
 ### screen-app
 
-- Built with the original flags (`-O0 -g`), our binary contains all 289 functions of the
-  official V1.9.7 `voronFDM`. Additions: the statically linked `wpa_ctrl` functions and
-  `src/fw_provenance.c`. The version string is `1.9.7-oss` so the build can be told apart
-  from the official one; the numeric `FW_VERSION` (25097) is unchanged.
-- The three V1.9.7 builds found (official packages of 2026-03-12 and 03-13, and one
-  stored with the source) have the same set of log and command strings, and every one
-  of them is in this source.
+- The source is commit `5269ebac` ("版本1.9.9发布", 2026-04-10) of Phrozen's internal
+  repository. Built for the MKS board with the original flags (`-O0 -g`), every
+  function of the official V1.9.9 `voronFDM` is present. Compared instruction by
+  instruction (addresses normalised), all functions are identical except:
+  - `main`, `uart_pthread_dispatch_cmd` and `utils_UsbUpdateCFG`, which contain the
+    calls added by this project (firmware record, diagnostics bundle, configuration
+    history);
+  - functions that differ only by linker veneers and `adrp`/`adr` selection, which also
+    differ when the unmodified commit is built.
+- Additions: the statically linked `wpa_ctrl` functions, `src/fw_provenance.c`,
+  `src/diag_export.c` and `src/cfg_archive.c`. The version string is `1.9.9-oss` so the
+  build can be told apart from the official one; the numeric `FW_VERSION` (25099) is
+  unchanged.
 - Shared libraries required: `libpng16.so.16`, `libjpeg.so.62`, `libgpiod.so.2`, libc,
   the same set as the official binary (`libwpa_client` is linked statically).
 - Both builds start in a container without network and keep running while they retry
@@ -85,13 +91,13 @@ with the submodule commit and needs a clone with tags (not shallow).
 
 ### ota
 
-- The `ota_control` in every official V1.9.7 package is byte-identical to the build
-  output that was stored next to this source, so the source is the V1.9.7 one.
-- Built with `-O0`, our binary contains all 464 application functions of the official
+- Same source commit. The build output stored in that commit is byte-identical to the
+  `ota_control` of the official V1.9.9 package.
+- Built with `-O0`, our binary contains all 461 application functions of the official
   one. Added: `prz_read_file`, `prz_ota_token`, `prz_append_token_header`,
   `prz_private_key_pem` (credential loading).
-- Hard-coded credentials were removed: an API token (7 places) and two RSA private
-  keys. They are now read from files on the printer (see `ota/README.md`).
+- Hard-coded credentials were removed: an API token (7 places) and an RSA private
+  key. They are now read from files on the printer (see `ota/README.md`).
 - The default endpoint was switched from the staging server to production
   (`TEST_VER=0`), as in the official binary.
 - The binary starts without credentials and without network, and keeps running.
@@ -100,8 +106,8 @@ with the submodule commit and needs a clone with tags (not shallow).
 
 ### Klipper plugin and USB update package
 
-- `scripts/package-usb-update.sh` output was compared file by file with
-  `phrozen_dev.zip` from the official V1.9.7 package. Differences: our `voronFDM`,
+- The plugin on klipper branch `phrozen-stable` was compared file by file with the
+  `phrozen_dev` folder of the official V1.9.9 package. Differences: our `voronFDM`,
   `voronFDM-arm-mks`, `voronFDM-arm-prz` and `ota_control`; frp scripts without
   credentials; components that are not open source; developer note files.
 - All `.py` files compile with Python 3.8. The printer runs Python 3.7.
@@ -109,10 +115,8 @@ with the submodule commit and needs a clone with tags (not shallow).
 ### Configuration
 
 - `config/printer.cfg`, `printer_gcode_macro.cfg` and `printer_MCU.cfg` are the files of
-  the official V1.9.7 package (unchanged in V1.9.9); only the mainboard USB id in
+  the official V1.9.9 package; only the mainboard USB id in
   `printer_MCU.cfg` is replaced by a placeholder.
-- The V1.9.7 screen app uses `Chamber_sensor` and `Chamber_fan`, which exist in this
-  configuration (V25271).
 
 ### Klipper MCU firmware
 
@@ -141,17 +145,18 @@ with the submodule commit and needs a clone with tags (not shallow).
 
 - `scripts/secret-scan.sh` (gitleaks with the rules in `.gitleaks.toml`) finds nothing
   in this repository.
-- The same rules detect the credentials in the original sources (7 token headers and
-  2 private keys in the OTA source, 7 frp entries in the official plugin). This shows
-  the rules work.
+- The same rules detect the credentials in the original V1.9.9 OTA source (9 findings:
+  token headers and the private key). This shows the rules work.
 - Remaining finding inside the plugin: `serial-screen/run_clear.sh` and
   `serial-screen/update_port.exp` contain the factory sudo password of the MKS system
-  image. They depend on it and were not changed.
+  image. They depend on it and were not changed. Since V1.9.9, `screen-app/src/main.c`
+  uses the same factory password to copy `soft_shutdown.sh`; that line is allowlisted
+  in `.gitleaks.toml`.
 
 ## Hardware tests
 
 Run on one MKS-board ARCO and one Phrozen-board ARCO, without AMS. Compare against the
-official V1.9.7 firmware on the same printer.
+official V1.9.9 firmware on the same printer.
 
 - [ ] USB update with `out/usb/phrozen_dev` installs and the printer restarts to the home screen
 - [ ] Screen: all pages open, touch works, temperatures and progress update
@@ -160,7 +165,7 @@ official V1.9.7 firmware on the same printer.
 - [ ] Print history and reprint
 - [ ] Homing, auto-leveling (leveling board), bed mesh
 - [ ] Resonance compensation (ADXL345)
-- [ ] `FDM_TEST.gcode` prints completely with the same quality as the official V1.9.7
+- [ ] `FDM_TEST.gcode` prints completely with the same quality as the official V1.9.9
 - [ ] Pause, resume, cancel
 - [ ] Power-loss recovery
 - [ ] Filament cutter and filament runout detection

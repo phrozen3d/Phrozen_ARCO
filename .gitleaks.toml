@@ -32,6 +32,11 @@ description = "Known non-secrets"
 regexTarget = "line"
 regexes = [
   '''Sec-WebSocket-Key''',
+  # V1.9.9 screen-app copies soft_shutdown.sh with the factory sudo password of
+  # the MKS system image (the same one used by the official plugin's
+  # serial-screen/run_clear.sh). It is a shipped device default, not a Phrozen
+  # credential; see docs/verification.md.
+  '''sudo -S cp -f /home/mks/klipper/klippy/extras/phrozen_dev/serial-screen/soft_shutdown\.sh /root/''',
 ]
 # frpc_full.ini is the unmodified upstream frp sample configuration.
 paths = [
