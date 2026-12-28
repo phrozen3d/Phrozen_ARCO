@@ -55,10 +55,10 @@ Expected `out/SHA256SUMS` for tag `v1.9.9-oss` (a different commit changes the
 | --- | --- |
 | `arco-leveling.bin` | `70145107e8dc87c9293b435b9a029cff43400513c730d7d90e6894091753fdeb` |
 | `arco-leveling.hex` | `ac2045fbdf0255970a9ad489f4fd30eb09147e21e10c172d696f25975c005103` |
-| `klipper-skipr.bin` | `cd00ce0d4f4a331bbf8ef355cd23350434d1eeab0eee54f6891449f3c03f3e74` |
+| `klipper-skipr.bin` | `e0043752f37c2cdf3bc2ac564d3922913f13eb8562b686c809b3b62ffa8c360e` |
 | `ota_control` | `4f1039fb4a9840bbc56cf29a5599f139114e17eaeac70b8d052c6068282bbfe2` |
-| `voronFDM-mks` | `a11ac16967f2a49f19c314492ee4156c00a8561608cfaea6f14967deebf9d0a8` |
-| `voronFDM-prz` | `b5c4a86a97f57239d6a9ac53d16fdce527dc950630fe7e9b34443ab268261359` |
+| `voronFDM-mks` | `32e8735d4834286752eaccb69338f7ffc56701c5cf7abf6e52665f33b78e7008` |
+| `voronFDM-prz` | `632a72e59e6791e3ba48853d688b2e5b472e89747dfa56db491cb88fb39f92c4` |
 
 ## What was verified
 
