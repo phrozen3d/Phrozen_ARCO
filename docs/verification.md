@@ -68,6 +68,8 @@ Two clean runs of `scripts/build-all.sh` produced byte-identical files (SHA-256 
 six artifacts equal). A fresh `git clone --recurse-submodules` from GitHub produced the
 same files. `klipper-skipr.bin` embeds the klipper `git describe` version, so it changes
 with the submodule commit and needs a clone with tags (not shallow).
+The V1.9.9 screen app logs its build date (`__DATE__`/`__TIME__`); `screen-app/Makefile`
+sets `SOURCE_DATE_EPOCH` to the commit time so the date does not change between builds.
 
 ### screen-app
 

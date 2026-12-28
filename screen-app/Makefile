@@ -24,6 +24,9 @@ endif
 
 CFLAGS  ?= -O2 -g
 BUILD_ID ?= $(shell git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
+# The V1.9.9 source prints __DATE__/__TIME__; pin them to the commit time so that
+# builds are reproducible (GCC honours SOURCE_DATE_EPOCH).
+export SOURCE_DATE_EPOCH ?= $(shell git log -1 --format=%ct 2>/dev/null || echo 0)
 override CFLAGS += -Isrc -Isrc/lib $(BOARD_DEF) -DBUILD_ID=\"$(BUILD_ID)\"
 override LDFLAGS += -L$(WPA_DIR)/lib
 override LDLIBS += $(EXTRA_LIBS) -lwpa_client -lpng -ljpeg -lgpiod -lpthread -lm
